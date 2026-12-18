@@ -1,0 +1,31 @@
+name: smoke-test
+
+# Runs the unit tests and the end-to-end smoke test on a CPU runner.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU-only PyTorch and dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install timm opencv-python-headless scikit-learn scipy pandas numpy pytest
+          python -c "import torch, timm, cv2, sklearn; print('torch', torch.__version__, '| timm', timm.__version__)"
+
+      - name: Unit tests
+        run: python -m pytest -q
+
+      - name: Smoke test (CPU)
+        if: success() || failure()
+        run: python -m drhr.smoke --workdir /tmp/drhr_smoke --workers 2
