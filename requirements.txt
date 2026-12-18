@@ -1,0 +1,8 @@
+# PyTorch (2.x) is preinstalled on Kaggle and Colab; install it yourself elsewhere.
+timm>=0.9.16
+opencv-python-headless>=4.7
+scikit-learn>=1.2
+scipy>=1.9
+pandas>=1.5
+numpy>=1.23
+pytest>=7
