@@ -20,6 +20,8 @@
 \usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
 \usepackage{lineno}
 \usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\setlength{\emergencystretch}{3em}
 
 \newcommand{\tbd}[1]{\textcolor{red}{\textbf{[#1]}}}
 \newcommand{\ph}{\textcolor{red}{\textbf{?}}}
@@ -114,6 +116,8 @@ article. \tbd{Copy the exact heading and wording from the journal's Guide for Au
 \tbd{Optional. For example, thank the providers of the public datasets and the Kaggle platform for GPU time.}
 
 \appendix
+\setcounter{table}{0}
+\setcounter{figure}{0}
 \input{sections/appendix}
 
 \bibliographystyle{elsarticle-num}

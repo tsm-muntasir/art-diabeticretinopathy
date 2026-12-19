@@ -97,14 +97,14 @@ initialized weights. Stage~0 compared FastViT-SA12 \cite{vasu2023fastvit} and Mo
 did not, to test whether the check predicts behavior on real images. Stochastic depth \cite{huang2016deep} with a drop rate of 0.1 was used in all of them.
 
 DR grades are ordered, so each network outputs four logits $s_0,\ldots,s_3$, where $s_k$ models $P(y>k)$ for grade
-$y\in\{0,\ldots,4\}$, a cumulative formulation related to CORAL \cite{cao2020rank}. With targets $t_k=\mathbb{1}[y>k]$
+$y\in\{0,\ldots,4\}$, a cumulative formulation related to CORAL \cite{cao2020rank}. With targets $t_k=\mathbb{I}[y>k]$
 the ordinal loss is
 \begin{equation}
 \mathcal{L}_{\mathrm{ord}}(\mathbf{s},y)=-\frac{1}{4}\sum_{k=0}^{3}\Big[t_k\log\sigma(s_k)+(1-t_k)\log\big(1-\sigma(s_k)\big)\Big],
 \label{eq:ordinal}
 \end{equation}
 where $\sigma$ is the logistic function. At inference the probabilities are made non-increasing,
-$p_k=\min_{j\le k}\sigma(s_j)$, and the predicted grade is $\hat{y}=\sum_{k}\mathbb{1}[p_k>0.5]$. The same four
+$p_k=\min_{j\le k}\sigma(s_j)$, and the predicted grade is $\hat{y}=\sum_{k}\mathbb{I}[p_k>0.5]$. The same four
 probabilities give scores for the binary tasks used in evaluation: $p_0$ for any DR and for mild DR versus no DR,
 $p_1$ for referable DR (grade $\ge 2$) and $p_2$ for severe DR or worse.
 
@@ -147,7 +147,7 @@ global branch we used FastViT-T8 as the tile encoder; with MobileNetV4-Conv-Medi
 \paragraph{Training objective} The lesion-evidence map is trained only from image-level grades with a
 multiple-instance loss: the mean $\bar{S}$ of the top 2\% of cells of $S$ should indicate whether any DR is present,
 \begin{equation}
-\mathcal{L}_{\mathrm{MIL}}=-\Big[\mathbb{1}[y\ge1]\log\sigma(\bar{S})+\mathbb{1}[y=0]\log\big(1-\sigma(\bar{S})\big)\Big].
+\mathcal{L}_{\mathrm{MIL}}=-\Big[\mathbb{I}[y\ge1]\log\sigma(\bar{S})+\mathbb{I}[y=0]\log\big(1-\sigma(\bar{S})\big)\Big].
 \label{eq:mil}
 \end{equation}
 The total loss is

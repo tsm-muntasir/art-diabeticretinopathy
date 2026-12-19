@@ -3,37 +3,37 @@
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  font=\small,
-  box/.style={draw, rounded corners=2pt, align=center, text width=2.6cm, minimum height=1.0cm, fill=#1},
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, text width=2.5cm, minimum height=1.1cm, fill=#1},
   box/.default=white,
-  loss/.style={draw, dashed, rounded corners=2pt, align=center, text width=2.6cm, minimum height=0.8cm,
-               font=\footnotesize},
+  loss/.style={draw, dashed, rounded corners=2pt, align=center, text width=2.5cm, minimum height=0.8cm,
+               font=\scriptsize},
   arr/.style={-{Stealth[length=2.2mm]}, thick},
   darr/.style={-{Stealth[length=2mm]}, dashed}
 ]
 \node[box=gray!12] (img) at (0,0) {Input image\\$1024\times1024$ px};
-\node[box=blue!10] (glob) at (3.3,0) {Global branch\\on $512\times512$ px};
-\node[box=blue!10] (sal) at (6.6,0) {Lesion-evidence\\map $S$ ($32\times32$)};
-\node[box=orange!15] (sel) at (9.9,0) {Top-$K$ cells,\\non-overlapping};
-\node[box=orange!15] (tiles) at (13.2,0) {$K$ tiles,\\$224\times224$ px};
-\node[box=orange!15] (enc) at (13.2,-2.2) {Tile encoder\\(shared weights)};
-\node[box=orange!15] (mil) at (9.9,-2.2) {Gated attention\\pooling to $\mathbf{z}$};
-\node[box=blue!10] (g) at (3.3,-2.2) {Global feature $\mathbf{g}$};
-\node[box=green!12] (fus) at (6.6,-2.2) {Fusion MLP\\on $[\mathbf{g};\mathbf{z}]$};
-\node[box=green!12] (out) at (6.6,-4.4) {4 cumulative logits\\$P(y>k)$, $k=0,\ldots,3$};
-\node[loss] (lg) at (3.3,-4.4) {Auxiliary\\ordinal loss};
-\node[loss] (ll) at (9.9,-4.4) {Auxiliary\\ordinal loss};
-\node[loss] (lm) at (6.6,1.7) {MIL loss: top 2\% of $S$\\vs.\ any DR};
+\node[box=blue!10] (glob) at (4,0) {Global branch\\on $512\times512$ px};
+\node[box=blue!10] (sal) at (8,0) {Lesion-evidence\\map $S$ ($32\times32$)};
+\node[box=orange!15] (sel) at (12,0) {Top-$K$ cells,\\non-overlapping};
+\node[box=orange!15] (tiles) at (16,0) {$K$ tiles,\\$224\times224$ px};
+\node[box=orange!15] (enc) at (16,-2.7) {Tile encoder\\(shared weights)};
+\node[box=orange!15] (mil) at (12,-2.7) {Gated attention\\pooling to $\mathbf{z}$};
+\node[box=blue!10] (g) at (4,-2.7) {Global feature $\mathbf{g}$};
+\node[box=green!12] (fus) at (8,-2.7) {Fusion MLP\\on $[\mathbf{g};\mathbf{z}]$};
+\node[box=green!12] (out) at (8,-5.2) {4 cumulative logits\\$P(y>k)$, $k=0,\ldots,3$};
+\node[loss] (lg) at (4,-5.2) {Auxiliary\\ordinal loss};
+\node[loss] (ll) at (12,-5.2) {Auxiliary\\ordinal loss};
+\node[loss] (lm) at (8,2.0) {MIL loss: top 2\% of $S$\\vs.\ any DR};
 
-\draw[arr] (img) -- node[above, font=\footnotesize] {resize} (glob);
-\draw[arr] (glob) -- node[above, font=\footnotesize] {stride 16} (sal);
-\draw[arr] (glob) -- node[left, font=\footnotesize] {stride 32} (g);
+\draw[arr] (img) -- node[above, font=\scriptsize] {resize} (glob);
+\draw[arr] (glob) -- node[above, font=\scriptsize] {stride 16} (sal);
+\draw[arr] (glob) -- node[left, font=\scriptsize] {stride 32} (g);
 \draw[arr] (sal) -- (sel);
 \draw[arr] (sel) -- (tiles);
-\draw[arr] (img.north) -- ++(0,2.7) -| node[pos=0.25, above, font=\footnotesize] {crop at full resolution}
+\draw[arr] (img.north) -- ++(0,2.9) -| node[pos=0.25, above, font=\scriptsize] {crop at full resolution}
   (tiles.north);
 \draw[arr] (tiles) -- (enc);
-\draw[arr] (enc) -- node[above, font=\footnotesize] {$\mathbf{h}_1,\ldots,\mathbf{h}_K$} (mil);
+\draw[arr] (enc) -- node[above, font=\scriptsize] {$\mathbf{h}_1,\ldots,\mathbf{h}_K$} (mil);
 \draw[arr] (mil) -- (fus);
 \draw[arr] (g) -- (fus);
 \draw[arr] (fus) -- (out);
