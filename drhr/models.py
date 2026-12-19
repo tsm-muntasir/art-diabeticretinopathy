@@ -24,12 +24,19 @@ NUM_OUTPUTS = 4
 def create_backbone(arch: str, img_size=None, **kwargs) -> nn.Module:
     if kwargs.pop("pretrained", False):
         raise ValueError("pretrained weights are not allowed in this project")
-    if img_size is not None:
-        try:  # ViT-style models need the input size at construction time
-            return timm.create_model(arch, pretrained=False, img_size=img_size, **kwargs)
-        except TypeError:
-            pass
-    return timm.create_model(arch, pretrained=False, **kwargs)
+    attempts = []
+    if img_size is not None:  # ViT-style models need the input size at construction time
+        attempts.append({**kwargs, "img_size": img_size})
+    attempts.append(kwargs)
+    if "drop_path_rate" in kwargs:  # some architectures (e.g. RepViT) have no stochastic depth
+        attempts.append({k: v for k, v in kwargs.items() if k != "drop_path_rate"})
+    error = None
+    for attempt in attempts:
+        try:
+            return timm.create_model(arch, pretrained=False, **attempt)
+        except TypeError as err:
+            error = err
+    raise error
 
 
 class TimmClassifier(nn.Module):
