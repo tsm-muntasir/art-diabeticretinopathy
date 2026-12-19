@@ -66,6 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     o.add_argument("--warmup-epochs", type=float, default=2.0)
     o.add_argument("--clip-grad", type=float, default=1.0)
     o.add_argument("--sampler-power", type=float, default=0.5, help="0 = natural class mix, 1 = fully balanced")
+    o.add_argument("--no-augment", action="store_true", help="disable training augmentation (debugging/ablation)")
 
     r = p.add_argument_group("runtime")
     r.add_argument("--num-workers", type=int, default=default_workers())
@@ -151,7 +152,7 @@ def main(argv=None) -> None:
         norm = {"mean": mean, "std": std}
     print(f"normalisation mean={np.round(norm['mean'], 4).tolist()} std={np.round(norm['std'], 4).tolist()}")
 
-    train_ds = FundusDataset(train_df, img_size, norm["mean"], norm["std"], train=True, seed=args.seed)
+    train_ds = FundusDataset(train_df, img_size, norm["mean"], norm["std"], train=not args.no_augment, seed=args.seed)
     val_ds = FundusDataset(val_df, img_size, norm["mean"], norm["std"], train=False)
     resume_epoch = state["epoch"] + 1 if state is not None else 0
     sampler = make_balanced_sampler(train_df["grade"].to_numpy(), args.sampler_power, seed=args.seed + resume_epoch)
