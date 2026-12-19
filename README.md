@@ -6,6 +6,7 @@ architectures trained from scratch, and can a lesion-guided zoom network recover
 - [docs/research_plan.md](docs/research_plan.md): hypotheses, stages, go/no-go criteria and paper plan
 - [docs/novelty_report.md](docs/novelty_report.md): literature analysis behind the idea
 - [docs/backbone_check.md](docs/backbone_check.md): which modern backbones learn from scratch (synthetic check)
+- [paper/](paper/): manuscript draft (LaTeX) with verified references; results are placeholders until the experiments run
 
 Rules built into the code:
 - **No pretrained weights.** Every model starts from random initialisation; `pretrained=True` raises an error.

@@ -1,0 +1,82 @@
+\section{Discussion}\label{sec:discussion}
+
+\subsection{Principal findings}
+
+% Write this subsection after Stages 1 and 2. Suggested structure:
+% (1) Answer H1 in one sentence with the primary endpoint and its CI. If H1 holds, say at which size the gain levels
+%     off and whether the gain is larger for mild DR than for referable DR. If H1 fails, say so plainly and discuss
+%     the upsampling fraction and label quality as possible reasons.
+% (2) Answer H2 in one sentence: LG-Zoom's accuracy relative to the 1024-px single branch and its relative compute.
+% (3) One sentence on lesion-guided versus random tiles.
+\tbd{Answer H1 and H2 with the key numbers and confidence intervals from Sections~\ref{sec:res_resolution} and
+\ref{sec:res_lgzoom}.}
+
+A finding that does not depend on the real-data experiments is that several recent backbones could not be trained
+from scratch in our synthetic check. ConvNeXt V1 and V2, InceptionNeXt and MambaOut produced a constant prediction in
+every run, while FastViT, MobileNetV4 and RepViT fitted the same 80 images in every run. The failing models are
+widely used, and ConvNeXt V2 in particular was designed together with a masked-autoencoder pretraining scheme
+\cite{woo2023convnextv2}. We did not investigate the cause. Normalization layers, stem design, initialization and
+the short schedule are all candidates, and the check was not designed to separate them. The check is also small: 80
+images and a few hundred optimization steps are far from the 28,000 images and tens of thousands of steps of the
+real experiments. \tbd{Report whether ConvNeXt V2-Nano trained on EyePACS in Stage~0.} Whatever the outcome on real
+data, the check is cheap, runs in minutes on a CPU, and caught a problem that would otherwise have shown up only as
+poor results after many GPU hours. We suggest that groups training without pretrained weights run a similar check
+before committing to a backbone.
+
+\subsection{Comparison with previous work}
+
+Sahlsten et al.\ linked higher image resolution to more data-efficient detection of referable DR
+\cite{sahlsten2019deep}, and Sabottke and Spieler found that chest radiographs were best classified at 256--448
+pixels, above the sizes often used for pretrained networks \cite{sabottke2020effect}. Our study differs in three
+ways: it varies resolution with everything else fixed, it looks at mild DR, where the relevant lesions are smallest,
+and it tests on adjudicated external labels. \tbd{State whether our results agree with these studies, and at which
+resolution the benefit levels off.}
+
+LG-Zoom belongs to the family of zoom-in and region-selection models. Like Zoom-in-Net \cite{wang2017zoomin} and GMIC
+\cite{shen2021interpretable}, it learns where to look from image-level labels only. Unlike TMIL, which encodes every
+224-pixel patch of a high-resolution photograph \cite{yang2024novel}, it encodes only $K$ tiles, so its cost grows
+with the number of tiles rather than with the image area. \tbd{Compare LG-Zoom's accuracy and cost with these
+approaches where the published numbers allow it, without implying a head-to-head comparison on the same data.}
+
+Retinal foundation models such as RETFound \cite{zhou2023foundation} and RETFound-Green
+\cite{engelmann2025training} show that large-scale pretraining helps many retinal tasks. We deliberately did not use
+pretraining, so our results say nothing about how much pretrained models would gain from higher resolution. They do
+show what can be achieved without access to pretrained weights, which is the situation of groups whose data or
+licensing rules exclude external weights, and they isolate the effect of resolution from the mismatch between
+pretraining and fine-tuning scales.
+
+\subsection{Implications for screening}
+
+Mild non-proliferative DR is defined by microaneurysms alone \cite{wilkinson2003proposed}. Detecting it reliably
+would let screening programs identify the onset of retinopathy rather than only the stages that need referral.
+\tbd{If H1 holds: discuss what the size of the gain means at the operating points used in screening, using
+sensitivity at 90\% specificity on Messidor-2.} High-resolution models are more expensive to train and run, but the
+cost on two free T4 GPUs remained manageable (\tbd{GPU hours}). LG-Zoom's cost depends mainly on the number of tiles,
+which gives a direct way to trade accuracy for speed on modest hardware. Before any clinical use, a model would need
+prospective validation, a calibrated operating point for the target population \cite{godau2025navigating} and
+reporting according to current guidelines \cite{tejani2024claim,collins2024tripod}.
+
+\subsection{Limitations}
+
+This study has several limitations. First, all models were trained on a single source, EyePACS, whose grades were
+not adjudicated, so label noise is likely largest for the subtle distinction between no DR and mild DR. We addressed
+this by using adjudicated Messidor-2 grades \cite{krause2018grader} for the primary endpoint, but the training labels
+remain noisy. Second, public copies of the datasets differ in resolution and JPEG compression. An input larger than
+the original field of view adds no information, and we report the fraction of enlarged images for each dataset and
+size so that readers can judge this. Third, the external label files do not identify patients, so their bootstrap
+intervals resample images and may be too narrow. Fourth, each configuration was trained \tbd{once / with $n$ seeds};
+seed-to-seed variation could be comparable to some of the differences we report. Fifth, the lesion-evidence map was
+trained from image-level grades only; we did not use pixel-level lesion annotations. Sixth, the retinal scale in
+Table~\ref{tab:scale} assumes a 45$^\circ$ field and a standard eye; real values vary
+\cite{bennett1994improvements}. Seventh, the synthetic trainability check uses simple synthetic images and a short
+schedule, and CPU training on shared runners was not exactly reproducible. Finally, the experiments were limited by
+the compute of free cloud GPUs, which restricted model size, the number of epochs and the number of repeated runs.
+
+\subsection{Future work}
+
+Lesion-level supervision is the most direct extension. FGADR \cite{zhou2021benchmark}, IDRiD \cite{porwal2020idrid}
+and MAPLES-DR \cite{lepetit2024maples} provide pixel-level masks that could train the lesion-evidence map directly
+and measure how often the selected tiles contain microaneurysms. Handheld cameras, which are increasingly used in
+screening and have lower image quality, are another natural test; mBRSET provides 5,164 handheld images from 1,291
+patients \cite{wu2025portable}. Finally, the operating point of a screening model should be adapted to the disease
+prevalence of the population in which it is used \cite{godau2025navigating}.

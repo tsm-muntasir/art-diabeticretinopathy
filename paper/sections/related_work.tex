@@ -1,0 +1,122 @@
+\section{Related work}\label{sec:related}
+
+\subsection{Deep learning for DR screening and grading}
+
+Clinical validation studies established that deep networks can grade fundus photographs at a level relevant for
+screening. Besides the studies cited above, Gargeya and Leng trained a network on 75,137 public images and reported an
+AUC of 0.97 in cross-validation and 0.94 on Messidor-2 \cite{gargeya2017automated}. Integrating deep learning into an
+existing detection device raised its sensitivity for referable DR on Messidor-2 to 96.8\% at a specificity of 87.0\%
+\cite{abramoff2016improved}. A commercial system graded images from a national screening program with a
+sensitivity of 93.8\% for referable retinopathy \cite{tufail2017automated}. DeepDR was trained on 466,247 images from
+121,342 patients and evaluated on more than 200,000 internal and 209,322 external images, covering image-quality
+assessment, lesion detection and grading from early to late disease \cite{dai2021deep}; a follow-up system predicts
+the time to progression within five years \cite{dai2024deep}. A meta-analysis of deep learning in medical imaging
+found that most studies lacked external validation, and that sensitivity and specificity varied widely across the
+82 included studies \cite{liu2019comparison}.
+
+Method-oriented work has focused on the grading problem itself. CABNet adds a category attention block that learns
+region features for each grade and treats grades equally, which targets the strong class imbalance of DR datasets
+\cite{he2021cabnet}. DR|GRADUATE combines multiple-instance learning with the ordinal structure of the grades and
+reports a prediction uncertainty \cite{araujo2020dr}. Uncertainty estimates from dropout \cite{leibig2017leveraging}
+and from test-time augmentation \cite{ayhan2020expert} were used to refer hard cases to human graders. Ordinal
+regression heads such as CORAL make the predicted grade probabilities rank-consistent \cite{cao2020rank}. Public
+benchmarks support this work. IDRiD provides 516 graded images at 4288$\times$2848 pixels with a 50$^\circ$ field
+\cite{porwal2020idrid}. DDR collects images from many Chinese hospitals \cite{li2019diagnostic}. FGADR adds
+pixel-level annotations of six lesion types to 1,842 images \cite{zhou2021benchmark}. DeepDRiD offers dual-view and
+ultra-widefield images \cite{liu2022deepdrid}. Robustness to unseen imaging sites has been studied with
+domain-generalization benchmarks that combine eight public datasets \cite{che2023towards}.
+
+\subsection{Reference standards and evaluation practice}
+
+The labels used to train and test DR models are themselves uncertain. Even under the ETDRS grading protocol,
+agreement between graders on hemorrhages and microaneurysms was substantial rather than near perfect (weighted
+$\kappa$ 0.61--0.80) \cite{etdrs1991grading}. Krause et al.\ showed that adjudication by
+retinal specialists gives a more reliable reference standard than majority votes. Against adjudicated grades, the
+agreement of individual graders varied ($\kappa$ 0.80--0.91), and the algorithm reached $\kappa$ 0.84
+\cite{krause2018grader}. The adjudicated Messidor-2 grades released with that work are the main external test in our
+study.
+% CHECK before submission: confirm in the Methods of Krause et al. (2018) that the released Messidor-2 grades come
+% from that study (see paper/README.md). How model output is presented also matters: grade predictions helped readers, whereas adding explanation heatmaps
+improved accuracy for patients with DR but reduced it for patients without DR \cite{sayres2019using}. Results are
+also hard to reproduce: a re-implementation of the original EyePACS study on
+public data reached an AUC of 0.951 on Kaggle EyePACS and 0.853 on Messidor-2 instead of the published 0.99
+\cite{voets2019reproduction}. General reviews of medical imaging research describe how dataset choice, evaluation
+practice and data leakage inflate reported performance \cite{varoquaux2022machine,roberts2021common}. Reporting
+guidelines such as the 2024 update of CLAIM \cite{tejani2024claim} and TRIPOD+AI \cite{collins2024tripod} ask for
+details of data splits, external validation and uncertainty. Differences in disease prevalence between development
+and deployment data also change calibration and decision thresholds \cite{godau2025navigating}. We follow these
+recommendations: patients never appear in more than one split, the external datasets are never used for model
+selection, and every metric is reported with a bootstrap confidence interval.
+
+\subsection{Lesion-aware, high-resolution and multiple-instance approaches}
+
+Several studies have tried to make networks look at lesions. Quellec et al.\ trained a network with image-level labels
+and derived pixel-level heatmaps from it, so that one network both detects referable DR and localizes lesions
+\cite{quellec2017deep}. Zoom-in-Net used a gated attention network to find suspicious regions and graded each image
+from the whole photograph together with high-resolution patches cropped from those regions \cite{wang2017zoomin}.
+Sahlsten et al.\ reported that higher image resolution helped their system detect referable DR with a fraction of
+the training images used in earlier studies \cite{sahlsten2019deep}. Outside ophthalmology, GMIC runs a low-capacity
+network over whole mammograms to select informative regions, which a second network then examines; it was 4.1 times
+faster than ResNet-34 at inference \cite{shen2021interpretable}. Resolution has also been studied directly in chest
+radiography, where most findings were best classified at 256--448 pixels \cite{sabottke2020effect}.
+
+Multiple-instance learning (MIL) treats an image as a bag of regions with a single label. Attention-based MIL
+replaces fixed max or mean pooling by a trainable, gated attention operator whose weights show which instances drive
+the prediction \cite{ilse2018attention}. In computational pathology, MIL trained on slide-level diagnoses reached AUCs
+above 0.98 on 44,732 whole-slide images \cite{campanella2019clinical}, and CLAM combined attention pooling with
+instance-level clustering for data-efficient training \cite{lu2021data}. For DR, a transformer-based MIL model split
+high-resolution photographs into 224$\times$224 patches and classified the bag of all patches, which reduced
+inference time by 62\% compared with feeding the whole high-resolution image to a vision transformer
+\cite{yang2024novel}. LG-Zoom differs from this approach because it reads only a few patches chosen by a
+low-resolution lesion-evidence map rather than all patches.
+
+\subsection{Pretraining, foundation models and modern backbones}
+
+Retinal foundation models are pretrained with self-supervision on large unlabeled collections and then adapted to
+downstream tasks. RETFound used a masked autoencoder on 1.6 million retinal images \cite{zhou2023foundation};
+RETFound-Green replaced it with a token-reconstruction objective trained on 75,000 public images for an estimated
+compute cost below 100 US dollars \cite{engelmann2025training}. The value of pretraining depends on the task and the
+amount of labeled data. Raghu et al.\ found that ImageNet transfer offered little benefit over random
+initialization on two large medical imaging tasks and that small networks trained from scratch performed comparably
+to standard ImageNet architectures \cite{raghu2019transfusion}. He et al.\ reached a similar conclusion for object
+detection: pretraining speeds up convergence early in training but did not raise final accuracy
+\cite{he2019rethinking}.
+
+Since ResNet \cite{he2016deep} and the vision transformer \cite{dosovitskiy2021image}, image backbones have been
+redesigned for accuracy and efficiency. ConvNeXt modernized the ResNet design using choices borrowed from vision
+transformers \cite{liu2022convnet}, and ConvNeXt V2 added a global response normalization layer and masked-autoencoder
+pretraining \cite{woo2023convnextv2}. InceptionNeXt decomposes ConvNeXt's large depthwise kernels into parallel
+branches \cite{yu2024inceptionnext}, and MambaOut builds networks from gated CNN blocks without a state-space mixer
+\cite{yu2025mambaout}. FastViT combines a reparameterizable convolutional token mixer with attention in its last
+stage \cite{vasu2023fastvit}. MobileNetV4 \cite{qin2024mobilenetv4} and RepViT \cite{wang2024repvit} target
+efficient inference, and EfficientNetV2 was designed for fast training \cite{tan2021efficientnetv2}. Almost all of
+these models are usually trained on large datasets and then fine-tuned. How they behave when trained from scratch on
+moderately sized medical datasets has received less attention, which is why we checked their trainability before
+the main experiments (Section~\ref{sec:res_trainability}).
+
+Table~\ref{tab:related} summarizes the studies closest to ours and how this work differs from them.
+
+\begin{table}[!htbp]
+\centering
+\caption{Studies closest to this work and how it differs from them.}
+\label{tab:related}
+\small
+\begin{tabularx}{\textwidth}{@{}L{3.1cm}L{2.4cm}YY@{}}
+\toprule
+Study & Venue & Relevant idea & Difference in this work \\
+\midrule
+Quellec et al.\ \cite{quellec2017deep} & Med.\ Image Anal.\ 2017 & Lesion heatmaps from a network trained with image
+labels & Heatmaps select tiles for a high-resolution encoder; resolution is varied systematically \\
+Zoom-in-Net \cite{wang2017zoomin} & MICCAI 2017 & Attention-guided high-resolution patches for DR & Modern backbones
+trained from scratch; compute reported; mild DR tested externally \\
+Sahlsten et al.\ \cite{sahlsten2019deep} & Sci.\ Rep.\ 2019 & Higher resolution associated with data-efficient DR
+grading & Resolution effect isolated for mild DR with a fixed recipe and external, adjudicated labels \\
+GMIC \cite{shen2021interpretable} & Med.\ Image Anal.\ 2021 & Low-capacity global network selects regions for a
+local network & Applied to DR with tile scale set by lesion size and ordinal grading \\
+TMIL \cite{yang2024novel} & IEEE Access 2024 & High-resolution fundus images as bags of 224-pixel patches & A few
+selected tiles instead of all patches \\
+RETFound \cite{zhou2023foundation} & Nature 2023 & Self-supervised pretraining on 1.6 million retinal images & No
+pretraining; input size chosen freely \\
+\bottomrule
+\end{tabularx}
+\end{table}

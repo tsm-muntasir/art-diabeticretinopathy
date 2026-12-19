@@ -1,0 +1,191 @@
+\section{Results}\label{sec:results}
+
+\subsection{Trainability of modern backbones from scratch}\label{sec:res_trainability}
+
+Table~\ref{tab:trainability} shows the synthetic trainability check. ResNet-18, the three FastViT variants, the three
+MobileNetV4 variants and RepViT learned the task in all three runs, with a median QWK on their training images
+between 0.843 and 0.939. ConvNeXt V1 and V2, InceptionNeXt and MambaOut never learned it. In every one of their 15
+runs they gave all training images the same grade (QWK 0), and their final training loss (median 0.584--0.592)
+stayed at the level of a constant prediction (0.586). EfficientNetV2-RW-T learned in two of three runs. LG-Zoom
+learned the task with FastViT or MobileNetV4 branches in every run, but not with ConvNeXt V2-Atto branches.
+
+None of the changes we tried made ConvNeXt V2-Atto learn the synthetic task (Table~\ref{tab:convnext_variants} in
+\ref{app:trainability}): a lower or higher learning rate, a batch size of 4 (1,200 steps), 200 epochs (1,000 steps),
+eight times more images (644 training images, 1,200 steps) or switching augmentation off. On the easy control task
+with large lesions, ConvNeXt V2-Atto learned in one of three runs, and LG-Zoom with ConvNeXt V2-Atto branches also in
+one of three. CPU training on shared runners was not bit-for-bit reproducible. In three runs with seed 42 on
+different runners, QWK varied for some models (0.846--0.917 for ResNet-18, 0.793--0.909 for MobileNetV4-Conv-Small),
+and EfficientNetV2-RW-T learned in two of the three runs (QWK 0.457 and 0.933). ConvNeXt V1 and V2, InceptionNeXt and
+MambaOut failed in every run we made, including these repeats.
+
+\begin{table}[!htbp]
+\centering
+\caption{Synthetic trainability check: networks trained from random initialization on 80 synthetic images and
+evaluated on the same images. Three runs per model (seeds 42, 43, 44). A run counts as learned if QWK $\ge0.6$ and
+the referable-DR AUC $\ge0.85$. The training loss of a constant prediction is 0.586.}
+\label{tab:trainability}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lrcccc@{}}
+\toprule
+Model & Params (M) & Runs learned & \multicolumn{2}{c}{QWK} & Final loss \\
+\cmidrule(lr){4-5}
+ & & & Median & Range & (median) \\
+\midrule
+ResNet-18 \cite{he2016deep} (control) & 11.2 & 3/3 & 0.922 & 0.917--0.937 & 0.186 \\
+FastViT-T8 \cite{vasu2023fastvit} & 3.3 & 3/3 & 0.843 & 0.825--0.938 & 0.183 \\
+FastViT-T12 & 6.5 & 3/3 & 0.901 & 0.862--0.948 & 0.172 \\
+FastViT-SA12 & 10.6 & 3/3 & 0.939 & 0.933--0.943 & 0.181 \\
+MobileNetV4-Conv-Small \cite{qin2024mobilenetv4} & 2.5 & 3/3 & 0.909 & 0.820--0.914 & 0.272 \\
+MobileNetV4-Conv-Medium & 8.4 & 3/3 & 0.927 & 0.828--0.935 & 0.246 \\
+MobileNetV4-Hybrid-Medium & 9.8 & 3/3 & 0.924 & 0.820--0.937 & 0.232 \\
+RepViT-M1.1 \cite{wang2024repvit} & 7.8 & 3/3 & 0.909 & 0.877--0.917 & 0.240 \\
+EfficientNetV2-RW-T \cite{tan2021efficientnetv2} & 12.6 & 2/3 & 0.842 & 0.000--0.933 & 0.409 \\
+ConvNeXt-Atto (V1) \cite{liu2022convnet} & 3.4 & 0/3 & 0.000 & 0.000--0.000 & 0.592 \\
+ConvNeXt V2-Atto \cite{woo2023convnextv2} & 3.4 & 0/3 & 0.000 & 0.000--0.000 & 0.588 \\
+ConvNeXt V2-Nano & 15.0 & 0/3 & 0.000 & 0.000--0.000 & 0.591 \\
+InceptionNeXt-Atto \cite{yu2024inceptionnext} & 3.2 & 0/3 & 0.000 & 0.000--0.000 & 0.584 \\
+MambaOut-Femto \cite{yu2025mambaout} & 6.2 & 0/3 & 0.000 & 0.000--0.000 & 0.589 \\
+\midrule
+LG-Zoom, FastViT-T8 branches & 7.0 & 3/3 & 0.957 & 0.956--0.967 & 0.669$^{\ast}$ \\
+LG-Zoom, MobileNetV4-Conv-Small branches & 4.7 & 3/3 & 0.922 & 0.909--0.948 & 0.764$^{\ast}$ \\
+LG-Zoom, ConvNeXt V2-Atto branches & 7.0 & 0/3 & 0.000 & 0.000--0.000 & 1.515$^{\ast}$ \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\par\smallskip
+{\footnotesize $^{\ast}$LG-Zoom's loss includes the auxiliary and
+multiple-instance terms and is not comparable with the single-branch losses.\par}
+\end{table}
+
+\subsection{Backbone and learning-rate selection (Stage 0)}
+
+\tbd{Describe Table~\ref{tab:stage0}: which backbone and learning rate reached the best validation QWK and
+mild-versus-no-DR AUC at 256 pixels, and whether ConvNeXt V2-Nano trained on real images, which tests whether the
+synthetic check carries over.}
+
+\begin{table}[!htbp]
+\centering
+\caption{Stage~0: backbones trained from scratch at 256 pixels for 30 epochs, validation set (EyePACS).}
+\label{tab:stage0}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}llrrcccr@{}}
+\toprule
+Backbone & LR & Params (M) & GMACs & QWK & Any-DR AUC & Mild vs.\ none AUC & Min/epoch \\
+\midrule
+FastViT-SA12 & $5\times10^{-4}$ & \ph & \ph & \ph & \ph & \ph & \ph \\
+FastViT-SA12 & $10^{-3}$ & \ph & \ph & \ph & \ph & \ph & \ph \\
+MobileNetV4-Conv-Medium & $5\times10^{-4}$ & \ph & \ph & \ph & \ph & \ph & \ph \\
+MobileNetV4-Conv-Medium & $10^{-3}$ & \ph & \ph & \ph & \ph & \ph & \ph \\
+ConvNeXt V2-Nano & $5\times10^{-4}$ & \ph & \ph & \ph & \ph & \ph & \ph \\
+ConvNeXt V2-Nano & $10^{-3}$ & \ph & \ph & \ph & \ph & \ph & \ph \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Effect of input resolution (Stage 1)}\label{sec:res_resolution}
+
+\tbd{Primary endpoint: report the mild-versus-no-DR AUC on Messidor-2 at 256 and 768 pixels, the paired difference,
+its 95\% CI and the bootstrap $p$-value, and state whether H1 is supported. Then describe Table~\ref{tab:resolution}
+and Fig.~\ref{fig:resolution}: how each metric changes from 256 to 1024 pixels, whether the change is larger for mild
+DR than for referable DR, and whether the second backbone shows the same pattern. Mention the fraction of upsampled
+images at each size.}
+
+\begin{table}[!htbp]
+\centering
+\caption{Effect of input resolution for networks trained from scratch. Values are point estimates; 95\% CIs are
+given in the text. Mild = mild DR versus no DR; sens@90 = sensitivity at 90\% specificity.}
+\label{tab:resolution}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lrrccccc@{}}
+\toprule
+ & & & \multicolumn{2}{c}{EyePACS test} & \multicolumn{3}{c}{Messidor-2 (adjudicated)} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+Backbone & Input (px) & GMACs & Mild AUC & QWK & Mild AUC & Mild sens@90 & Referable AUC \\
+\midrule
+\tbd{Stage 0 choice} & 256 & \ph & \ph & \ph & \ph & \ph & \ph \\
+ & 512 & \ph & \ph & \ph & \ph & \ph & \ph \\
+ & 768 & \ph & \ph & \ph & \ph & \ph & \ph \\
+ & 1024 & \ph & \ph & \ph & \ph & \ph & \ph \\
+\midrule
+\tbd{Second backbone} & 256 & \ph & \ph & \ph & \ph & \ph & \ph \\
+ & 512 & \ph & \ph & \ph & \ph & \ph & \ph \\
+ & 768 & \ph & \ph & \ph & \ph & \ph & \ph \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\fbox{\parbox[c][5cm][c]{0.8\textwidth}{\centering\tbd{Figure to be added after Stage 1: AUC for mild DR versus no DR
+(y axis) against input size (x axis, 256--1024 px) on the EyePACS test set and Messidor-2, with 95\% CIs, one line per
+backbone.}}}
+\caption{Mild DR versus no DR as a function of input resolution.}
+\label{fig:resolution}
+\end{figure}
+
+\subsection{LG-Zoom compared with single-branch networks (Stage 2)}\label{sec:res_lgzoom}
+
+\tbd{Describe Table~\ref{tab:lgzoom}: the accuracy of LG-Zoom relative to the single-branch network at 512 and 1024
+pixels on the same images (paired differences with 95\% CIs), its compute relative to the single-branch network at
+1024 pixels, and whether lesion-guided tiles beat random tiles. State whether H2 is supported.}
+
+\begin{table}[!htbp]
+\centering
+\caption{LG-Zoom and single-branch networks on Messidor-2. GMACs per image; throughput measured during training on
+one T4 GPU.}
+\label{tab:lgzoom}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lrrrcccc@{}}
+\toprule
+Model & Params (M) & GMACs & Img/s & Mild AUC & Mild sens@90 & Referable AUC & QWK \\
+\midrule
+Single branch, 512 px & \ph & \ph & \ph & \ph & \ph & \ph & \ph \\
+Single branch, 1024 px & \ph & \ph & \ph & \ph & \ph & \ph & \ph \\
+LG-Zoom, 1024 px, lesion-guided tiles & \ph & \ph & \ph & \ph & \ph & \ph & \ph \\
+LG-Zoom, 1024 px, random tiles & \ph & \ph & \ph & \ph & \ph & \ph & \ph \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Ablations}
+
+\tbd{Describe Table~\ref{tab:ablation}: the effect of the number of tiles and of the auxiliary and multiple-instance
+losses.}
+
+\begin{table}[!htbp]
+\centering
+\caption{LG-Zoom ablations at 1024 pixels on Messidor-2.}
+\label{tab:ablation}
+\small
+\begin{adjustbox}{max width=\textwidth}
+\begin{tabular}{@{}lrccc@{}}
+\toprule
+Variant & GMACs & Mild AUC & Referable AUC & QWK \\
+\midrule
+Default ($K=8$, tile 224 px, $\lambda_{\mathrm{aux}}=\lambda_{\mathrm{sal}}=0.5$) & \ph & \ph & \ph & \ph \\
+$K=4$ & \ph & \ph & \ph & \ph \\
+$K=16$ & \ph & \ph & \ph & \ph \\
+No auxiliary or MIL losses ($\lambda_{\mathrm{aux}}=\lambda_{\mathrm{sal}}=0$) & \ph & \ph & \ph & \ph \\
+Random tiles & \ph & \ph & \ph & \ph \\
+\bottomrule
+\end{tabular}
+\end{adjustbox}
+\end{table}
+
+\subsection{Other external datasets, calibration and per-grade performance}
+
+\tbd{Report QWK, referable-DR AUC and mild-versus-no-DR AUC on APTOS 2019, IDRiD and DDR for the best single-branch
+network and LG-Zoom; the expected calibration error on each test set; and the recall of each grade, with attention to
+grade 1. Add a confusion matrix for Messidor-2 to the supplementary material.}
+
+\subsection{Selected tiles}
+
+\tbd{Show examples of the tiles LG-Zoom selects for correctly and wrongly graded images. If lesion masks are used
+(IDRiD, FGADR or MAPLES-DR), report how often the selected tiles contain an annotated microaneurysm or hemorrhage.}
