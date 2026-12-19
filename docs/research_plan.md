@@ -22,7 +22,7 @@ models) is reframed for modern architectures trained from scratch.
 
 | Work | What it did | How this project differs |
 |---|---|---|
-| Zoom-in-Net (MICCAI 2017) | Attention picks suspicious regions; high-resolution patches classified with CNNs | Modern ConvNeXt V2 blocks trained from scratch; ordinal outputs; mild-DR focus; controlled resolution study |
+| Zoom-in-Net (MICCAI 2017) | Attention picks suspicious regions; high-resolution patches classified with CNNs | Modern backbones (FastViT, MobileNetV4) trained from scratch; ordinal outputs; mild-DR focus; controlled resolution study |
 | GMIC (Medical Image Analysis 2021) | Global saliency + local patches for mammography | DR-specific tile scale (microaneurysm size), external validation on clean-label DR sets |
 | TMIL (IEEE 2024) | High-resolution patches with multiple-instance learning for DR | Saliency-guided selection instead of all patches; compute–accuracy trade-off measured |
 | Kaggle 2015 winners | Trained from scratch at up to 512–768 px | No controlled per-grade analysis; no external validation |
@@ -41,18 +41,26 @@ The zoom idea itself is not new. The paper has to win on (1) controlled evidence
 
 ## Stages
 
-### Stage 0: set-up (days 1–2)
+### Stage 0: set-up and backbone choice (days 1–3)
 
-1. Run `python -m drhr.smoke` and `python -m pytest -q` on Kaggle.
-2. Build manifests, split EyePACS, cache 256/512/768/1024 px images. Save the cache as a Kaggle dataset so later
-   sessions start immediately.
-3. Learning-rate check at 256 px (cheap): `--lr` 2e-4, 5e-4 and 1e-3 for 15 epochs; keep the best by validation QWK.
+1. Notebook `01_prepare_data`: GPU smoke test and sanity check, manifests, patient-level split, image cache at
+   256/512/768/1024 px. Check the native-resolution report: the EyePACS copy must have most images at
+   ≥ 1024 px across the retina, otherwise the 768/1024 px results are upsampled and meaningless.
+2. Notebook `02_train`, `STAGE = "stage0"`: FastViT-SA12, MobileNetV4-Conv-Medium and ConvNeXt V2-Nano at
+   256 px, learning rate 5e-4 and 1e-3, 30 epochs (6 runs, about 2–3 h on 2×T4).
+3. Pick the backbone and learning rate with the best validation QWK and mild-vs-none AUC. Keep the runner-up as
+   the second architecture for Stage 1.
+
+Why these backbones: in the synthetic overfit check ([backbone_check.md](backbone_check.md)), ConvNeXt V1/V2,
+InceptionNeXt, MambaOut and EfficientNetV2-T did not learn from scratch within a small budget, while FastViT,
+MobileNetV4 and RepViT did. Stage 0 tests whether this holds on real data; ConvNeXt V2 stays in as the
+best-known modern CNN. If the gap holds on real images, it is worth one paragraph in the paper.
 
 ### Stage 1: resolution study, H1 (weeks 1–2)
 
-- Model: ConvNeXt V2-Nano (`convnextv2_nano`) from scratch at 256, 512 and 768 px (1024 if budget allows),
-  30 epochs, same recipe otherwise.
-- Second architecture for generality: one of `mambaout_femto` or `efficientnetv2_rw_s` at 256/512/768.
+- `STAGE = "stage1"`: the chosen backbone from scratch at 256, 512, 768 and 1024 px, 40 epochs, effective batch
+  32 at every size (micro-batches with gradient accumulation at 768/1024 px).
+- Second architecture for generality: repeat with the Stage 0 runner-up (`ARCH = ...`) at 256/512/768.
 - Evaluate every run on the EyePACS test split and all external sets.
 - **Go / no-go:** on Messidor-2, `mild_vs_none_auc` at 768 px minus 256 px must be positive with a 95% paired
   bootstrap CI that excludes 0 (`drhr.compare`). If not, H1 fails: pivot to the deployment-sensitivity idea (Gap B in [novelty_report.md](novelty_report.md))
@@ -60,8 +68,10 @@ The zoom idea itself is not new. The paper has to win on (1) controlled evidence
 
 ### Stage 2: LG-Zoom, H2 (weeks 3–4)
 
-- Default: global ConvNeXt V2-Nano at 512 px on the 1024 px image, 8 tiles of 224 px, local ConvNeXt V2-Pico.
-- Compare at matched training budget: Nano@512, Nano@1024 (single branch), LG-Zoom@1024.
+- `STAGE = "stage2"`: global branch = chosen backbone at 512 px on the 1024 px image, 8 tiles of 224 px, small
+  tile encoder from the same family (FastViT-SA12 → FastViT-T8, MobileNetV4-Medium → MobileNetV4-Small).
+- Compare at matched training budget: backbone@512 and backbone@1024 (single branch, from Stage 1) and
+  LG-Zoom@1024 with saliency-selected vs. random tiles.
 - Report accuracy and cost (GMACs per image, peak memory, images per second).
 - Ablations: random tiles (`--select random`); K ∈ {4, 8, 16}; tile size ∈ {160, 224, 320}; no auxiliary losses
   (`--aux-weight 0 --sal-weight 0`); global size 384 vs 512.
@@ -83,15 +93,10 @@ The zoom idea itself is not new. The paper has to win on (1) controlled evidence
 
 ## Compute budget (rough; confirm with the images/second printed in the training log)
 
-| Model | GMACs per image (approx.) | 30 epochs on ~28k images, one T4 |
-|---|---|---|
-| Nano @ 256 | 3 | about 1 h |
-| Nano @ 512 | 13 | about 2–4 h |
-| Nano @ 768 | 29 | about 6–10 h |
-| Nano @ 1024 | 51 | about 12–20 h (two sessions; resume is automatic) |
-| LG-Zoom @ 1024 (8 tiles) | 24 | about 6–10 h |
-
-Use both Kaggle T4s by running two experiments in parallel (one per GPU).
+Cost grows with the square of the input size. For FastViT-SA12 (≈ 1.9 GMACs at 256 px) expect roughly
+7.6 / 17 / 30 GMACs at 512 / 768 / 1024 px. Measured epoch times from Stage 0 at 256 px give the real scale:
+multiply by about 4, 9 and 16 for 512, 768 and 1024 px. Runs that exceed one 12-hour commit stop cleanly and
+continue in the next version of `02_train`.
 
 ## What every results table must include
 
@@ -109,6 +114,6 @@ Use both Kaggle T4s by running two experiments in parallel (one per GPU).
 |---|---|
 | Resolution helps less than expected (H1 fails) | Go/no-go after Stage 1; pivot to Gap B with saved predictions |
 | EyePACS grade-1 labels are noisy | Judge mild-DR results on Messidor-2 adjudicated grades |
-| LG-Zoom does not beat Nano@1024 | Still publishable if it matches at much lower cost; strengthen with Stage 3 |
+| LG-Zoom does not beat the single-branch 1024 px model | Still publishable if it matches at much lower cost; strengthen with Stage 3 |
 | Session limits | Automatic resume from `last.pt`; `--time-limit-hours` stops cleanly |
 | Similar paper appears | Re-check the literature monthly; post a preprint once Stage 2 results are solid |

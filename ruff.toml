@@ -6,4 +6,4 @@ select = ["E", "F", "W", "B"]
 [lint.per-file-ignores]
 # notebook cell text contains long shell commands
 "tools/make_notebook.py" = ["E501"]
-"notebooks/*.ipynb" = ["E401", "E501"]
+"notebooks/*.ipynb" = ["E401", "E402", "E501"]
