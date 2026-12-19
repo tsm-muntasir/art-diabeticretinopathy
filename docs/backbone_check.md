@@ -11,8 +11,9 @@ of 5 steps (batch 16), AdamW with learning rate 1e-3 unless noted, 2 warm-up epo
 depth, natural class mix, training augmentation on, no pretrained weights. The model with the best constant
 prediction (one grade for every image) has a training loss of **0.586** on this set.
 
-**Run:** training seed 42, 19 December 2026, torch 2.16.0+cpu, timm 1.0.32. All numbers below come from this one
-run of the `backbone-check` workflow.
+**Run:** training seed 42, 19 December 2026, torch 2.16.0+cpu, timm 1.0.32. All numbers below come from one run of
+the `backbone-check` workflow on commit `dd90850`
+([run 50459274852](https://github.com/tsm-muntasir/art-diabeticretinopathy/actions/runs/50459274852)).
 
 ## Results
 
