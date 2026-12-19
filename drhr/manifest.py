@@ -33,7 +33,8 @@ def index_images(root: str) -> Index:
     by_name: Dict[str, str] = {}
     by_stem: Dict[str, str] = {}
     dups = 0
-    for dirpath, _, files in os.walk(root):
+    for dirpath, dirnames, files in os.walk(root):
+        dirnames.sort()  # deterministic order when the same file name exists in two folders
         for fname in sorted(files):
             stem, ext = os.path.splitext(fname)
             if ext.lower() not in IMG_EXTS:
@@ -48,7 +49,8 @@ def index_images(root: str) -> Index:
     if not by_name:
         raise FileNotFoundError(f"no images found under {root}")
     if dups:
-        print(f"warning: {dups} duplicate file names under {root}; kept the first of each", file=sys.stderr)
+        print(f"warning: {dups} duplicate file names under {root}; kept the first of each in sorted folder "
+              "order. Point --images at one specific folder to avoid mixing copies.", file=sys.stderr)
     return by_name, by_stem
 
 

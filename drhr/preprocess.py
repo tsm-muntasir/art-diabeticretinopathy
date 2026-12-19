@@ -3,6 +3,10 @@
 Run once per dataset; training then reads the small cached files instead of the originals.
 Already-cached files are skipped, so an interrupted run can simply be restarted.
 
+Each sized manifest gets a ``native_px`` column: the side of the field-of-view square in the
+original image. If ``native_px`` is smaller than the cache size, that image was upsampled and
+carries no extra detail at that size. The resolution study must report this per dataset.
+
 Example
 -------
 python -m drhr.preprocess --manifest manifests/eyepacs_split.csv --cache-root /kaggle/working/cache \
@@ -35,15 +39,14 @@ def _init_worker() -> None:
     cv2.setNumThreads(1)
 
 
-def crop_fov_square(img: np.ndarray, threshold: int = 15) -> np.ndarray:
-    """Crop to the bounding box of the largest bright region (the fundus) and pad to a square."""
+def fov_box(img: np.ndarray, threshold: int = 15) -> Tuple[int, int, int, int]:
+    """(y0, y1, x0, x1) bounding box of the largest bright region (the fundus)."""
     h, w = img.shape[:2]
     brightest = img.max(axis=2)
     scale = 256.0 / max(h, w)
     small = cv2.resize(brightest, (max(1, int(w * scale)), max(1, int(h * scale))), interpolation=cv2.INTER_AREA)
     mask = (small > threshold).astype(np.uint8)
     n, _, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
-    y0, y1, x0, x1 = 0, h, 0, w
     if n > 1:
         k = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
         if stats[k, cv2.CC_STAT_AREA] >= 0.05 * mask.size:
@@ -53,6 +56,13 @@ def crop_fov_square(img: np.ndarray, threshold: int = 15) -> np.ndarray:
             y0 = max(0, int(math.floor(top / scale)))
             x1 = min(w, int(math.ceil((left + width) / scale)))
             y1 = min(h, int(math.ceil((top + height) / scale)))
+            return y0, y1, x0, x1
+    return 0, h, 0, w
+
+
+def crop_fov_square(img: np.ndarray, threshold: int = 15) -> np.ndarray:
+    """Crop to the field of view and pad with black to a centred square."""
+    y0, y1, x0, x1 = fov_box(img, threshold)
     crop = img[y0:y1, x0:x1]
     ch, cw = crop.shape[:2]
     side = max(ch, cw)
@@ -60,6 +70,15 @@ def crop_fov_square(img: np.ndarray, threshold: int = 15) -> np.ndarray:
     oy, ox = (side - ch) // 2, (side - cw) // 2
     out[oy:oy + ch, ox:ox + cw] = crop
     return out
+
+
+def native_side(src: str) -> int:
+    """Approximate field-of-view side of an original image (decoded at 1/4 scale for speed)."""
+    small = cv2.imread(src, cv2.IMREAD_REDUCED_COLOR_4)
+    if small is None:
+        return 0
+    y0, y1, x0, x1 = fov_box(small)
+    return 4 * max(y1 - y0, x1 - x0)
 
 
 def cache_name(image_id: str) -> str:
@@ -71,13 +90,14 @@ def cache_name(image_id: str) -> str:
 Task = Tuple[int, str, Dict[int, str], int, bool]
 
 
-def _process(task: Task) -> Tuple[int, Optional[str]]:
+def _process(task: Task) -> Tuple[int, Optional[str], int]:
+    """Returns (row, error or None, native field-of-view side in pixels)."""
     row, src, outs, quality, overwrite = task
     if not overwrite and all(os.path.exists(p) for p in outs.values()):
-        return row, None
+        return row, None, native_side(src)
     img = cv2.imread(src, cv2.IMREAD_COLOR)
     if img is None:
-        return row, f"unreadable: {src}"
+        return row, f"unreadable: {src}", 0
     square = crop_fov_square(img)
     for size, dst in outs.items():
         os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -85,9 +105,22 @@ def _process(task: Task) -> Tuple[int, Optional[str]]:
         resized = cv2.resize(square, (size, size), interpolation=interp)
         tmp = dst + ".tmp.jpg"
         if not cv2.imwrite(tmp, resized, [cv2.IMWRITE_JPEG_QUALITY, quality]):
-            return row, f"write failed: {dst}"
+            return row, f"write failed: {dst}", square.shape[0]
         os.replace(tmp, dst)
-    return row, None
+    return row, None, square.shape[0]
+
+
+def resolution_report(native: pd.Series, sizes: Sequence[int], name: str) -> None:
+    valid = native[native > 0]
+    if valid.empty:
+        return
+    q = valid.quantile([0.05, 0.5, 0.95]).round().astype(int).tolist()
+    print(f"{name}: native field-of-view side in pixels: 5th pct {q[0]}, median {q[1]}, 95th pct {q[2]}")
+    for size in sizes:
+        frac = float((valid < 0.95 * size).mean())
+        flag = "  <-- WARNING: most of these images are upsampled" if frac > 0.5 else (
+            "  <-- note: many images upsampled" if frac > 0.1 else "")
+        print(f"  {size:>5} px cache: {100 * frac:5.1f}% of images upsampled{flag}")
 
 
 def cache_manifest(manifest: str, cache_root: str, sizes: Sequence[int], out_dir: Optional[str] = None,
@@ -99,23 +132,25 @@ def cache_manifest(manifest: str, cache_root: str, sizes: Sequence[int], out_dir
         tasks.append((i, str(r.path), outs, quality, overwrite))
 
     failures: Dict[int, str] = {}
+    native = np.zeros(len(df), dtype=np.int64)
     start = time.time()
+
+    def record(done: int, result) -> None:
+        row, err, side = result
+        native[row] = side
+        if err:
+            failures[row] = err
+        if done % 1000 == 0 or done == len(tasks):
+            rate = done / max(1e-9, time.time() - start)
+            print(f"  {done}/{len(tasks)} images ({rate:.1f}/s)", flush=True)
+
     if workers > 0:
         with ProcessPoolExecutor(max_workers=workers, initializer=_init_worker) as pool:
-            results = pool.map(_process, tasks, chunksize=16)
-            for done, (row, err) in enumerate(results, 1):
-                if err:
-                    failures[row] = err
-                if done % 1000 == 0 or done == len(tasks):
-                    rate = done / max(1e-9, time.time() - start)
-                    print(f"  {done}/{len(tasks)} images ({rate:.1f}/s)", flush=True)
+            for done, result in enumerate(pool.map(_process, tasks, chunksize=16), 1):
+                record(done, result)
     else:
         for done, task in enumerate(tasks, 1):
-            row, err = _process(task)
-            if err:
-                failures[row] = err
-            if done % 1000 == 0 or done == len(tasks):
-                print(f"  {done}/{len(tasks)} images", flush=True)
+            record(done, _process(task))
 
     if failures:
         print(f"warning: {len(failures)} images failed; see the *_failed.csv file", file=sys.stderr)
@@ -126,10 +161,12 @@ def cache_manifest(manifest: str, cache_root: str, sizes: Sequence[int], out_dir
     for size in sizes:
         sized = df[ok].copy()
         sized["path"] = [tasks[i][2][size] for i in sized.index]
+        sized["native_px"] = native[sized.index]
         dst = os.path.join(out_dir, f"{stem}_{size}.csv")
         sized.to_csv(dst, index=False)
         written.append(dst)
         print(f"wrote {dst} ({len(sized)} images)")
+    resolution_report(pd.Series(native[ok]), sizes, stem)
     if failures:
         fail_df = df.loc[list(failures)].assign(error=[failures[i] for i in failures])
         fail_df.to_csv(os.path.join(out_dir, f"{stem}_failed.csv"), index=False)

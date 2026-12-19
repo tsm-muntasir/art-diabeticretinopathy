@@ -29,3 +29,7 @@ jobs:
       - name: Smoke test (CPU)
         if: success() || failure()
         run: python -m drhr.smoke --workdir /tmp/drhr_smoke --workers 2
+
+      - name: Overfit sanity check (CPU)
+        if: success() || failure()
+        run: python -m drhr.sanity --workdir /tmp/drhr_sanity --workers 2
