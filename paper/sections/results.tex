@@ -25,6 +25,7 @@ evaluated on the same images. Three runs per model (seeds 42, 43, 44). A run cou
 the referable-DR AUC $\ge0.85$. The training loss of a constant prediction is 0.586.}
 \label{tab:trainability}
 \small
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrcccc@{}}
 \toprule
 Model & Params (M) & Runs learned & \multicolumn{2}{c}{QWK} & Final loss \\
@@ -50,9 +51,11 @@ LG-Zoom, FastViT-T8 branches & 7.0 & 3/3 & 0.957 & 0.956--0.967 & 0.669$^{\ast}$
 LG-Zoom, MobileNetV4-Conv-Small branches & 4.7 & 3/3 & 0.922 & 0.909--0.948 & 0.764$^{\ast}$ \\
 LG-Zoom, ConvNeXt V2-Atto branches & 7.0 & 0/3 & 0.000 & 0.000--0.000 & 1.515$^{\ast}$ \\
 \bottomrule
-\multicolumn{6}{@{}p{0.95\textwidth}@{}}{\footnotesize $^{\ast}$LG-Zoom's loss includes the auxiliary and
-multiple-instance terms and is not comparable with the single-branch losses.}
 \end{tabular}
+\end{adjustbox}
+\par\smallskip
+{\footnotesize $^{\ast}$LG-Zoom's loss includes the auxiliary and
+multiple-instance terms and is not comparable with the single-branch losses.\par}
 \end{table}
 
 \subsection{Backbone and learning-rate selection (Stage 0)}
@@ -66,6 +69,7 @@ synthetic check carries over.}
 \caption{Stage~0: backbones trained from scratch at 256 pixels for 30 epochs, validation set (EyePACS).}
 \label{tab:stage0}
 \small
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}llrrcccr@{}}
 \toprule
 Backbone & LR & Params (M) & GMACs & QWK & Any-DR AUC & Mild vs.\ none AUC & Min/epoch \\
@@ -78,6 +82,7 @@ ConvNeXt V2-Nano & $5\times10^{-4}$ & \ph & \ph & \ph & \ph & \ph & \ph \\
 ConvNeXt V2-Nano & $10^{-3}$ & \ph & \ph & \ph & \ph & \ph & \ph \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \subsection{Effect of input resolution (Stage 1)}\label{sec:res_resolution}
@@ -94,6 +99,7 @@ images at each size.}
 given in the text. Mild = mild DR versus no DR; sens@90 = sensitivity at 90\% specificity.}
 \label{tab:resolution}
 \small
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrccccc@{}}
 \toprule
  & & & \multicolumn{2}{c}{EyePACS test} & \multicolumn{3}{c}{Messidor-2 (adjudicated)} \\
@@ -110,6 +116,7 @@ Backbone & Input (px) & GMACs & Mild AUC & QWK & Mild AUC & Mild sens@90 & Refer
  & 768 & \ph & \ph & \ph & \ph & \ph & \ph \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \begin{figure}[t]
@@ -133,6 +140,7 @@ pixels on the same images (paired differences with 95\% CIs), its compute relati
 one T4 GPU.}
 \label{tab:lgzoom}
 \small
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrrcccc@{}}
 \toprule
 Model & Params (M) & GMACs & Img/s & Mild AUC & Mild sens@90 & Referable AUC & QWK \\
@@ -143,6 +151,7 @@ LG-Zoom, 1024 px, lesion-guided tiles & \ph & \ph & \ph & \ph & \ph & \ph & \ph 
 LG-Zoom, 1024 px, random tiles & \ph & \ph & \ph & \ph & \ph & \ph & \ph \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \subsection{Ablations}
@@ -155,6 +164,7 @@ losses.}
 \caption{LG-Zoom ablations at 1024 pixels on Messidor-2.}
 \label{tab:ablation}
 \small
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrccc@{}}
 \toprule
 Variant & GMACs & Mild AUC & Referable AUC & QWK \\
@@ -166,6 +176,7 @@ No auxiliary or MIL losses ($\lambda_{\mathrm{aux}}=\lambda_{\mathrm{sal}}=0$) &
 Random tiles & \ph & \ph & \ph & \ph \\
 \bottomrule
 \end{tabular}
+\end{adjustbox}
 \end{table}
 
 \subsection{Other external datasets, calibration and per-grade performance}

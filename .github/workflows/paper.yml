@@ -29,6 +29,18 @@ jobs:
           echo "--- BibTeX warnings"
           grep -E "^Warning|^I was expecting|error message" paper/main.blg | head -40 || true
 
+      - name: Render pages to PNG for a visual check
+        if: success()
+        run: |
+          sudo apt-get install -y -qq poppler-utils > /dev/null
+          mkdir -p pages && pdftoppm -r 60 -png paper/main.pdf pages/page
+
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: manuscript-pages
+          path: pages/
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

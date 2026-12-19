@@ -9,6 +9,7 @@ changes one setting of the default configuration described in Section~\ref{sec:t
 \caption{ConvNeXt V2-Atto trained from scratch on the synthetic task with modified settings (three runs each).}
 \label{tab:convnext_variants}
 \small
+\begin{adjustbox}{max width=\textwidth}
 \begin{tabular}{@{}lrrccc@{}}
 \toprule
 Setting & Training images & Steps & Runs learned & QWK per run & Final loss (median) \\
@@ -23,10 +24,12 @@ No augmentation & 80 & 300 & 0/3 & 0.000, 0.000, 0.000 & 0.589 \\
 Easy control task (large blobs) & 80 & 300 & 1/3 & 0.000, 0.000, 0.882 & 0.580 \\
 LG-Zoom branches, easy control task & 80 & 300 & 1/3 & 0.964, 0.503, 0.000 & 1.076$^{\ast}$ \\
 \bottomrule
-\multicolumn{6}{@{}p{0.95\textwidth}@{}}{\footnotesize $^{\ast}$Includes the auxiliary and multiple-instance loss
-terms. The constant-prediction loss is 0.586 for the 80-image set, 0.584 for the 644-image set and 0.601 for the
-easy control task.}
 \end{tabular}
+\end{adjustbox}
+\par\smallskip
+{\footnotesize $^{\ast}$Includes the auxiliary and multiple-instance loss
+terms. The constant-prediction loss is 0.586 for the 80-image set, 0.584 for the 644-image set and 0.601 for the
+easy control task.\par}
 \end{table}
 
 The generator, the training script and the workflow that produced these numbers are part of the released code
