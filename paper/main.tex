@@ -23,6 +23,10 @@
 \usepackage{xurl}
 \setlength{\emergencystretch}{3em}
 
+% Ragged-right paragraph columns for tables
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
 \newcommand{\tbd}[1]{\textcolor{red}{\textbf{[#1]}}}
 \newcommand{\ph}{\textcolor{red}{\textbf{?}}}
 \newcommand{\citeneeded}[1]{\textcolor{red}{[citation needed: #1]}}

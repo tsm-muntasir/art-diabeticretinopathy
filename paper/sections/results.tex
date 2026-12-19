@@ -18,7 +18,7 @@ different runners, QWK varied for some models (0.846--0.917 for ResNet-18, 0.793
 and EfficientNetV2-RW-T learned in two of the three runs (QWK 0.457 and 0.933). ConvNeXt V1 and V2, InceptionNeXt and
 MambaOut failed in every run we made, including these repeats.
 
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \caption{Synthetic trainability check: networks trained from random initialization on 80 synthetic images and
 evaluated on the same images. Three runs per model (seeds 42, 43, 44). A run counts as learned if QWK $\ge0.6$ and
@@ -64,7 +64,7 @@ multiple-instance terms and is not comparable with the single-branch losses.\par
 mild-versus-no-DR AUC at 256 pixels, and whether ConvNeXt V2-Nano trained on real images, which tests whether the
 synthetic check carries over.}
 
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \caption{Stage~0: backbones trained from scratch at 256 pixels for 30 epochs, validation set (EyePACS).}
 \label{tab:stage0}
@@ -93,7 +93,7 @@ and Fig.~\ref{fig:resolution}: how each metric changes from 256 to 1024 pixels, 
 DR than for referable DR, and whether the second backbone shows the same pattern. Mention the fraction of upsampled
 images at each size.}
 
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \caption{Effect of input resolution for networks trained from scratch. Values are point estimates; 95\% CIs are
 given in the text. Mild = mild DR versus no DR; sens@90 = sensitivity at 90\% specificity.}
@@ -119,7 +119,7 @@ Backbone & Input (px) & GMACs & Mild AUC & QWK & Mild AUC & Mild sens@90 & Refer
 \end{adjustbox}
 \end{table}
 
-\begin{figure}[t]
+\begin{figure}[!htbp]
 \centering
 \fbox{\parbox[c][5cm][c]{0.8\textwidth}{\centering\tbd{Figure to be added after Stage 1: AUC for mild DR versus no DR
 (y axis) against input size (x axis, 256--1024 px) on the EyePACS test set and Messidor-2, with 95\% CIs, one line per
@@ -134,7 +134,7 @@ backbone.}}}
 pixels on the same images (paired differences with 95\% CIs), its compute relative to the single-branch network at
 1024 pixels, and whether lesion-guided tiles beat random tiles. State whether H2 is supported.}
 
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \caption{LG-Zoom and single-branch networks on Messidor-2. GMACs per image; throughput measured during training on
 one T4 GPU.}
@@ -159,7 +159,7 @@ LG-Zoom, 1024 px, random tiles & \ph & \ph & \ph & \ph & \ph & \ph & \ph \\
 \tbd{Describe Table~\ref{tab:ablation}: the effect of the number of tiles and of the auxiliary and multiple-instance
 losses.}
 
-\begin{table}[t]
+\begin{table}[!htbp]
 \centering
 \caption{LG-Zoom ablations at 1024 pixels on Messidor-2.}
 \label{tab:ablation}
