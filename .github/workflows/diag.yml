@@ -1,0 +1,38 @@
+name: diag
+
+# Temporary diagnostic matrix for the overfit sanity check (pushed only to the `diag` branch).
+on:
+  push:
+    branches: [diag]
+
+jobs:
+  sanity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: easy-timm
+            args: --signal easy --models timm
+          - name: easy-lgzoom
+            args: --signal easy --models lgzoom
+          - name: dots-timm-noaug
+            args: --signal dots --models timm --extra --no-augment
+          - name: dots-timm-lr3e-4
+            args: --signal dots --models timm --lr 3e-4
+          - name: dots-resnet18
+            args: --signal dots --models timm --arch resnet18
+          - name: dots-timm-200ep
+            args: --signal dots --models timm --epochs 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install timm opencv-python-headless scikit-learn scipy pandas numpy
+      - name: Sanity ${{ matrix.name }}
+        run: python -m drhr.sanity --workdir /tmp/s --workers 2 --no-assert ${{ matrix.args }}
