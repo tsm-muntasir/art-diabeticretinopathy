@@ -1,6 +1,6 @@
 """Models trained from random initialisation (pretrained weights are refused).
 
-* ``TimmClassifier``: any timm backbone (default ConvNeXt V2) with a 4-logit cumulative ordinal head.
+* ``TimmClassifier``: any timm backbone (default FastViT-SA12) with a 4-logit cumulative ordinal head.
 * ``LGZoomNet``: lesion-guided zoom network. A global branch sees a downsampled image and predicts a
   lesion-evidence (saliency) map; the top-K non-overlapping cells are cropped from the full-resolution
   image, encoded by a small local branch, pooled with gated attention MIL and fused with the global
@@ -40,7 +40,7 @@ def create_backbone(arch: str, img_size=None, **kwargs) -> nn.Module:
 
 
 class TimmClassifier(nn.Module):
-    def __init__(self, arch: str = "convnextv2_nano", num_outputs: int = NUM_OUTPUTS, drop_path: float = 0.1,
+    def __init__(self, arch: str = "fastvit_sa12", num_outputs: int = NUM_OUTPUTS, drop_path: float = 0.1,
                  img_size=None):
         super().__init__()
         self.net = create_backbone(arch, img_size=img_size, num_classes=num_outputs, drop_path_rate=drop_path)
@@ -51,6 +51,17 @@ class TimmClassifier(nn.Module):
 
     def forward(self, x: torch.Tensor) -> Dict[str, torch.Tensor]:
         return {"logits": self.net(x)}
+
+
+@torch.no_grad()
+def pooled_width(net: nn.Module, size: int) -> int:
+    """Width of the pooled output (num_features is wrong for models with a head conv, e.g. MobileNetV4)."""
+    was_training = net.training
+    net.eval()
+    try:
+        return int(net(torch.zeros(1, 3, size, size)).shape[-1])
+    finally:
+        net.train(was_training)
 
 
 class LayerNorm2d(nn.LayerNorm):
@@ -122,7 +133,7 @@ def crop_tiles(x: torch.Tensor, cells: torch.Tensor, cell_px: Tuple[float, float
 
 
 class LGZoomNet(nn.Module):
-    def __init__(self, global_arch: str = "convnextv2_nano", local_arch: str = "convnextv2_pico",
+    def __init__(self, global_arch: str = "fastvit_sa12", local_arch: str = "fastvit_t8",
                  num_outputs: int = NUM_OUTPUTS, global_size: int = 512, tile_size: int = 224, num_tiles: int = 8,
                  drop_path: float = 0.1, select: str = "saliency", train_jitter: bool = True):
         super().__init__()
@@ -148,7 +159,7 @@ class LGZoomNet(nn.Module):
         self.global_head = nn.Linear(c_glob, num_outputs)
 
         self.local_net = create_backbone(local_arch, num_classes=0, drop_path_rate=drop_path)
-        d_local = self.local_net.num_features
+        d_local = pooled_width(self.local_net, self.tile_size)
         self.mil = GatedAttentionPool(d_local)
         self.local_head = nn.Linear(d_local, num_outputs)
         self.fusion_head = nn.Sequential(

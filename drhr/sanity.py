@@ -41,7 +41,7 @@ def main(argv=None) -> None:
     p.add_argument("--epochs", type=int, default=60)
     p.add_argument("--workers", type=int, default=2)
     p.add_argument("--lr", default="1e-3")
-    p.add_argument("--arch", default="convnextv2_atto", help="timm architecture for both models")
+    p.add_argument("--arch", default="fastvit_t8", help="timm architecture for both models")
     p.add_argument("--signal", choices=["dots", "easy"], default="dots", help="easy = large blobs (control task)")
     p.add_argument("--models", choices=["timm", "lgzoom", "both"], default="both")
     p.add_argument("--extra", nargs=argparse.REMAINDER, default=[], help="extra arguments passed to drhr.train")
