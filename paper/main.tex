@@ -1,0 +1,120 @@
+% Manuscript draft for Computers in Biology and Medicine (Elsevier, elsarticle class).
+% Red text marks content that must be completed before submission:
+%   \tbd{...}         results or details that depend on experiments that have not been run yet
+%   \ph               a single missing number in a table
+%   \citeneeded{...}  a statement that still needs a verified citation
+% See paper/README.md for the checklist.
+\documentclass[preprint,12pt]{elsarticle}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds,calc}
+\usepackage{lineno}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\tbd}[1]{\textcolor{red}{\textbf{[#1]}}}
+\newcommand{\ph}{\textcolor{red}{\textbf{?}}}
+\newcommand{\citeneeded}[1]{\textcolor{red}{[citation needed: #1]}}
+\newcommand{\um}{\,$\mu$m}
+
+\journal{Computers in Biology and Medicine}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{How much resolution does early diabetic retinopathy detection need? A controlled study of modern networks trained from scratch and a lesion-guided zoom network}
+
+\author[inst1]{\tbd{First Author}\corref{cor1}}
+\ead{first.author@university.edu} % replace with the real address
+\author[inst1]{\tbd{Second Author}}
+\cortext[cor1]{Corresponding author.}
+\affiliation[inst1]{organization={\tbd{Department of Computer Science and Engineering, University}},
+            city={\tbd{City}},
+            country={\tbd{Country}}}
+
+\begin{abstract}
+Microaneurysms are the first visible sign of diabetic retinopathy (DR) and the only lesion in mild non-proliferative
+DR, yet they cover only a few pixels at the input sizes most image classifiers use. How strongly input resolution
+limits the detection of mild DR has rarely been isolated from other design choices, especially for networks that do
+not start from pretrained weights. We trained modern convolutional and hybrid networks from random initialization on
+the EyePACS training set at 256, 512, 768 and 1024 pixels with a single fixed recipe and evaluated them on a
+patient-level held-out split and on four external datasets, with Messidor-2 adjudicated grades as the primary test of
+mild DR. We also propose LG-Zoom, a dual-scale network in which a low-resolution global branch predicts a
+lesion-evidence map from image-level grades alone and selects a few high-resolution tiles for a small tile encoder.
+In a synthetic trainability check, ConvNeXt V1 and V2, InceptionNeXt and MambaOut failed to fit their own training
+images when trained from scratch, whereas FastViT, MobileNetV4 and RepViT succeeded in all three runs. \tbd{Main
+result of the resolution study: mild-versus-no-DR AUC on Messidor-2 at 256 and at the best resolution, with 95\%
+confidence intervals.} \tbd{Main result for LG-Zoom: accuracy relative to the single-branch network at 1024 pixels
+and relative compute.} \tbd{One-sentence conclusion written from these results.} Code, notebooks and automated checks
+are publicly available.
+\end{abstract}
+
+\begin{keyword}
+Diabetic retinopathy \sep Microaneurysms \sep Image resolution \sep Multiple instance learning \sep
+Training from scratch \sep External validation
+\end{keyword}
+
+\end{frontmatter}
+
+\linenumbers
+
+\input{sections/introduction}
+\input{sections/related_work}
+\input{sections/methods}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/conclusion}
+
+\section*{CRediT authorship contribution statement}
+\tbd{For example: First Author: Conceptualization, Methodology, Software, Investigation, Formal analysis, Writing --
+original draft. Second Author: Supervision, Writing -- review and editing.}
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have
+appeared to influence the work reported in this paper. \tbd{Confirm or replace.}
+
+\section*{Funding}
+\tbd{This research did not receive any specific grant from funding agencies in the public, commercial, or
+not-for-profit sectors. Confirm or replace.}
+
+\section*{Data availability}
+All datasets used in this study are publicly available from their original providers under their respective
+licenses: EyePACS through the Kaggle Diabetic Retinopathy Detection competition \cite{kaggle2015dr}, Messidor-2 and
+its adjudicated grades \cite{abramoff2013automated,krause2018grader}, APTOS 2019 \cite{aptos2019}, IDRiD
+\cite{porwal2020idrid} and DDR \cite{li2019diagnostic}. The patient-level split, the image lists and all predictions
+are released with the code.
+
+\section*{Code availability}
+The code, Kaggle notebooks, experiment configurations and automated checks are available at
+\url{https://github.com/tsm-muntasir/art-diabeticretinopathy} \tbd{add the release tag or commit used for the final
+results}.
+
+\section*{Ethics statement}
+This study used only publicly available, de-identified retinal images collected by others. No new data were
+collected and no patients were contacted. \tbd{Confirm with your institution whether a waiver statement is needed.}
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this work the authors used \tbd{name of the AI tool or service} in order to \tbd{draft
+parts of the text, search for and check references, and write analysis code}. After using this tool/service, the
+authors reviewed and edited the content as needed and take full responsibility for the content of the published
+article. \tbd{Copy the exact heading and wording from the journal's Guide for Authors before submission.}
+
+\section*{Acknowledgements}
+\tbd{Optional. For example, thank the providers of the public datasets and the Kaggle platform for GPU time.}
+
+\appendix
+\input{sections/appendix}
+
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}

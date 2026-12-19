@@ -1,0 +1,51 @@
+% LG-Zoom architecture (TikZ). Included from sections/methods.tex.
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, rounded corners=2pt, align=center, text width=2.6cm, minimum height=1.0cm, fill=#1},
+  box/.default=white,
+  loss/.style={draw, dashed, rounded corners=2pt, align=center, text width=2.6cm, minimum height=0.8cm,
+               font=\footnotesize},
+  arr/.style={-{Stealth[length=2.2mm]}, thick},
+  darr/.style={-{Stealth[length=2mm]}, dashed}
+]
+\node[box=gray!12] (img) at (0,0) {Input image\\$1024\times1024$ px};
+\node[box=blue!10] (glob) at (3.3,0) {Global branch\\on $512\times512$ px};
+\node[box=blue!10] (sal) at (6.6,0) {Lesion-evidence\\map $S$ ($32\times32$)};
+\node[box=orange!15] (sel) at (9.9,0) {Top-$K$ cells,\\non-overlapping};
+\node[box=orange!15] (tiles) at (13.2,0) {$K$ tiles,\\$224\times224$ px};
+\node[box=orange!15] (enc) at (13.2,-2.2) {Tile encoder\\(shared weights)};
+\node[box=orange!15] (mil) at (9.9,-2.2) {Gated attention\\pooling to $\mathbf{z}$};
+\node[box=blue!10] (g) at (3.3,-2.2) {Global feature $\mathbf{g}$};
+\node[box=green!12] (fus) at (6.6,-2.2) {Fusion MLP\\on $[\mathbf{g};\mathbf{z}]$};
+\node[box=green!12] (out) at (6.6,-4.4) {4 cumulative logits\\$P(y>k)$, $k=0,\ldots,3$};
+\node[loss] (lg) at (3.3,-4.4) {Auxiliary\\ordinal loss};
+\node[loss] (ll) at (9.9,-4.4) {Auxiliary\\ordinal loss};
+\node[loss] (lm) at (6.6,1.7) {MIL loss: top 2\% of $S$\\vs.\ any DR};
+
+\draw[arr] (img) -- node[above, font=\footnotesize] {resize} (glob);
+\draw[arr] (glob) -- node[above, font=\footnotesize] {stride 16} (sal);
+\draw[arr] (glob) -- node[left, font=\footnotesize] {stride 32} (g);
+\draw[arr] (sal) -- (sel);
+\draw[arr] (sel) -- (tiles);
+\draw[arr] (img.north) -- ++(0,2.7) -| node[pos=0.25, above, font=\footnotesize] {crop at full resolution}
+  (tiles.north);
+\draw[arr] (tiles) -- (enc);
+\draw[arr] (enc) -- node[above, font=\footnotesize] {$\mathbf{h}_1,\ldots,\mathbf{h}_K$} (mil);
+\draw[arr] (mil) -- (fus);
+\draw[arr] (g) -- (fus);
+\draw[arr] (fus) -- (out);
+\draw[darr] (g) -- (lg);
+\draw[darr] (mil) -- (ll);
+\draw[darr] (sal) -- (lm);
+\end{tikzpicture}}
+\caption{LG-Zoom. A global branch reads a downsampled copy of the photograph and predicts a lesion-evidence map $S$
+at stride 16. The $K$ highest-scoring cells, kept apart by a suppression window, define tiles that are cropped from
+the full-resolution image and read by a smaller tile encoder with shared weights. Gated attention pools the tile
+features into $\mathbf{z}$, which is fused with the global feature $\mathbf{g}$. The fusion head and two auxiliary
+heads each output four cumulative logits, and a multiple-instance (MIL) loss trains $S$ from image-level grades only.
+Tile selection is not differentiable. The sizes shown are the defaults used in this study.}
+\label{fig:lgzoom}
+\end{figure}

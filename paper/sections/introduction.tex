@@ -1,0 +1,76 @@
+\section{Introduction}\label{sec:intro}
+
+Diabetic retinopathy (DR) is a leading cause of preventable blindness in working-age adults
+\cite{cheung2010diabetic}. A recent meta-analysis estimated that 22.3\% of people with diabetes have DR, which
+corresponds to about 103 million adults in 2020 and a projected 160.5 million by 2045 \cite{teo2021global}. Because
+sight-threatening disease can be treated when it is found in time, many health systems photograph the retina of
+people with diabetes at regular intervals and have trained graders read the images. The number of photographs grows
+with the number of people with diabetes, and grading them is slow and expensive.
+
+Deep learning has made automated grading practical. A convolutional network developed by Gulshan et al.\ detected
+referable DR with areas under the receiver operating characteristic curve (AUC) of 0.991 on EyePACS-1 and 0.990 on
+Messidor-2 \cite{gulshan2016development}. Later systems were validated in multiethnic populations
+\cite{ting2017development}, in national screening programs \cite{ruamviboonsuk2019deep,bellemo2019artificial} and
+in a pivotal trial in primary care, where an autonomous system reached a sensitivity of 87.2\% and a specificity of
+90.7\% for more-than-mild DR \cite{abramoff2018pivotal}. Performance outside the development setting is less
+uniform: when seven commercial algorithms were applied to 311,604 images from 23,724 veterans, their sensitivities
+ranged from 50.98\% to 85.90\% \cite{lee2021multicenter}.
+
+Most of this work targets referable DR, that is, moderate non-proliferative DR or worse. The earliest stage receives
+less attention. On the International Clinical DR scale, mild non-proliferative DR is defined by the presence of
+microaneurysms only \cite{wilkinson2003proposed}, and detecting microaneurysms has long been regarded as the first
+step of automated screening \cite{niemeijer2010retinopathy}. Microaneurysms are also the smallest lesions graded on
+color fundus photographs, usually well below 125\um{} in diameter \citeneeded{microaneurysm diameter, for example
+the ETDRS grading definition}. One degree of visual angle corresponds to roughly 0.29\,mm on the retina
+\cite{drasdo1974nonlinear,kolb2005facts}, so a 45$^\circ$ photograph covers a disc about 13\,mm across. After the
+circular field is cropped and resized to 256 pixels, each pixel spans about 50\um{}, and a lesion 100\um{} wide
+covers two pixels. Standard image-classification networks were designed for inputs of a few hundred pixels per side
+\cite{he2016deep,dosovitskiy2021image}, and fundus photographs are routinely downsampled to fit them. Some evidence
+suggests that this costs accuracy: Sahlsten et al.\ attributed the data efficiency of their DR system partly to
+higher image resolution \cite{sahlsten2019deep}, and in chest radiography the best AUC for most findings was reached
+between 256 and 448 pixels rather than at the smallest sizes \cite{sabottke2020effect}. We found no study that
+isolates the effect of input resolution on mild DR, with modern architectures, a fixed training recipe and external
+test data with reliable labels.
+
+A second choice affects such a study: pretraining. Most DR classifiers start from weights learned on ImageNet or,
+more recently, on large retinal collections. RETFound was pretrained on 1.6 million unlabeled retinal images
+\cite{zhou2023foundation}, and RETFound-Green reached similar performance from 75,000 public images with about 400
+times less compute \cite{engelmann2025training}. Pretrained weights are learned at a particular input scale, so a
+resolution study built on them mixes the effect of resolution with the mismatch between pretraining and fine-tuning
+scales. Training from random initialization removes this confound and frees the input size entirely. It is also a
+defensible choice for large medical datasets: ImageNet transfer gave little benefit over random initialization on
+two large medical imaging tasks \cite{raghu2019transfusion}, and in object detection, networks trained from scratch
+matched pretrained ones once they were trained long enough \cite{he2019rethinking}.
+
+High resolution has a price. Compute and activation memory grow with the number of pixels, which matters on the free
+or shared GPUs available to many research groups and screening programs. Human graders do not inspect every part
+of a photograph at full magnification; they scan the whole image and look closely at suspicious spots. Zoom-in-Net
+applied this idea to DR by cropping high-resolution patches from regions highlighted by an attention network
+\cite{wang2017zoomin}, and GMIC used a low-capacity network on whole mammograms to choose regions for a local
+network, with 78.4\% less GPU memory than ResNet-34 \cite{shen2021interpretable}. These designs predate the current
+generation of efficient backbones, and we are not aware of an evaluation of their accuracy and cost for mild DR.
+
+This study asks two questions. First, does input resolution limit the detection of mild DR by modern networks
+trained from scratch? Second, can a network that examines only a few regions at full resolution recover the benefit
+of high resolution at a lower cost? Our contributions are:
+\begin{itemize}
+\item A controlled resolution study. Modern backbones are trained from random initialization at 256, 512, 768 and
+1024 pixels with one fixed recipe and patient-level splits. The primary endpoint, specified before the experiments,
+is the AUC for mild DR versus no DR on Messidor-2 with adjudicated grades; APTOS 2019, IDRiD and DDR serve as further
+external tests.
+\item LG-Zoom, a dual-scale network. A global branch working on a downsampled image predicts a lesion-evidence map
+from image-level grades alone and selects a few non-overlapping tiles, which a small encoder reads at full
+resolution. We compare LG-Zoom with single-branch networks at the same input resolution and report its compute.
+\item A trainability check of 14 modern backbones trained from scratch on a synthetic grading task. ConvNeXt V1 and
+V2, InceptionNeXt and MambaOut could not fit their own training images in this setting, whereas FastViT,
+MobileNetV4 and RepViT could. The check guided the choice of backbones and may help other groups working without
+pretrained weights.
+\item Open code, notebooks that run on free cloud GPUs, and automated checks that reproduce every step from the raw
+images to the final tables.
+\end{itemize}
+\tbd{After Stages 1 and 2: one or two sentences that state the main findings with numbers.}
+
+The rest of the paper is organized as follows. Section~\ref{sec:related} reviews related work.
+Section~\ref{sec:methods} describes the data, the models and the evaluation. Section~\ref{sec:results} reports the
+results, Section~\ref{sec:discussion} discusses them together with the limitations of the study, and
+Section~\ref{sec:conclusion} concludes.

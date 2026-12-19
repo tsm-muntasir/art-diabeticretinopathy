@@ -1,0 +1,7 @@
+Highlights (Elsevier: 3 to 5 bullet points, at most 85 characters each, including spaces)
+
+- Effect of input resolution on mild DR is isolated for networks trained from scratch
+- LG-Zoom reads a few full-resolution tiles chosen by a low-resolution lesion map
+- Patient-level splits, adjudicated external labels and bootstrap CIs throughout
+- ConvNeXt V1/V2, InceptionNeXt and MambaOut failed a from-scratch trainability check
+- Code, notebooks and checks run on free cloud GPUs and are publicly available

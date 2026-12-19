@@ -1,0 +1,244 @@
+\section{Materials and methods}\label{sec:methods}
+
+\subsection{Study design}
+
+The study has three stages, all specified in a research plan before any model was trained on real images. Stage~0
+chooses a backbone and a learning rate at the cheapest input size (256 pixels). Stage~1 trains the chosen backbone,
+and a second backbone for generality, at 256, 512, 768 and 1024 pixels with everything else fixed. Stage~2 compares
+LG-Zoom with the single-branch networks at 1024 pixels and runs ablations. The primary endpoint is the difference in
+AUC for mild DR versus no DR on Messidor-2 between 768 and 256 pixels for the Stage~0 backbone. Hypothesis H1 (input
+resolution limits mild-DR detection) is supported if this difference is positive and its 95\% paired bootstrap
+confidence interval excludes zero. Hypothesis H2 (LG-Zoom recovers the high-resolution gain at lower cost) is
+assessed by comparing LG-Zoom with the single-branch network at 1024 pixels on the same images. All other analyses
+are secondary and exploratory.
+
+All networks are trained from random initialization; no pretrained weights are used at any point. Before the main
+experiments, a synthetic trainability check (Section~\ref{sec:trainability}) screened candidate backbones.
+
+\subsection{Datasets}\label{sec:datasets}
+
+Table~\ref{tab:datasets} lists the datasets. Training used the 35,126 labeled images of the EyePACS training set
+released for the 2015 Kaggle Diabetic Retinopathy Detection competition \cite{kaggle2015dr,cuadros2009eyepacs}.
+These images come from many screening sites and cameras and are graded on the five-level International Clinical DR
+scale (0, no DR; 1, mild; 2, moderate; 3, severe non-proliferative; 4, proliferative DR) \cite{wilkinson2003proposed}.
+Each image name identifies the patient and the eye, which allowed a split by patient: 80\% of patients for training,
+10\% for validation and 10\% for an internal test set. The split was stratified by each patient's worse-eye grade
+so that both eyes of a patient always fall in the same subset.
+
+Four datasets were used only for external testing and were never used for training or model selection.
+Messidor-2 consists of 874 examinations (1,748 images) from France \cite{abramoff2013automated,decenciere2014feedback}.
+We used the adjudicated grades of Krause et al.\ \cite{krause2018grader} and excluded images marked ungradable. These
+grades are the most reliable labels available to us and therefore form the primary test of mild DR. APTOS 2019
+contains 3,662 labeled images collected at Aravind Eye Hospital, India \cite{aptos2019}. IDRiD provides 516 graded
+images taken with a 50$^\circ$ field at 4288$\times$2848 pixels \cite{porwal2020idrid}; we used its training and test
+images together. From DDR \cite{li2019diagnostic} we used the official test split and excluded images labeled
+ungradable.
+
+\begin{table}[t]
+\centering
+\caption{Datasets. Counts in red are filled in from the data-preparation step.}
+\label{tab:datasets}
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.1cm}p{3.2cm}p{2.4cm}X@{}}
+\toprule
+Dataset & Origin & Images used & Role \\
+\midrule
+EyePACS \cite{kaggle2015dr} & United States, many screening sites & 35,126 (\ph{} after matching) & Training,
+validation and internal test, split 80/10/10 by patient \\
+Messidor-2 \cite{abramoff2013automated} & France & \ph{} of 1,748 (gradable) & External test with adjudicated grades
+\cite{krause2018grader}; primary endpoint \\
+APTOS 2019 \cite{aptos2019} & India & 3,662 & External test \\
+IDRiD \cite{porwal2020idrid} & India & 516 & External test \\
+DDR \cite{li2019diagnostic} & China, many hospitals & \ph{} (test split, gradable) & External test \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Preprocessing and physical scale}\label{sec:preprocessing}
+
+Each photograph was cropped to the bounding box of its circular field of view, found as the largest connected region
+brighter than a fixed threshold in a 256-pixel copy of the image. The crop was padded with black to a square and
+resized to 256, 512, 768 and 1024 pixels with area interpolation (bicubic interpolation when enlarging) and stored as
+JPEG at quality 95. We did not apply the local-average-color subtraction popularized by the winner of the 2015
+competition \cite{graham2015kaggle}, so that lesion contrast is left to the network. For every image we recorded the side length of the field of view in the original file. Public
+copies of these datasets differ in resolution and compression, and an input size larger than the original field of
+view adds no detail. We therefore report, for each dataset and input size, the fraction of images that had to be
+enlarged (\tbd{values from the data-preparation report}).
+
+Table~\ref{tab:scale} gives the approximate retinal distance covered by one pixel at each input size. It assumes
+0.288\,mm of retina per degree \cite{drasdo1974nonlinear,kolb2005facts} and a 45$^\circ$ field that spans the full
+width of the cropped image. Actual values vary with the camera, the field of view and the refraction of the eye
+\cite{bennett1994improvements}, so the table is meant only to show the order of magnitude.
+
+\begin{table}[t]
+\centering
+\caption{Approximate retinal scale for a 45$^\circ$ field (about 12.96\,mm across) at each input size.}
+\label{tab:scale}
+\small
+\begin{tabular}{@{}rrrr@{}}
+\toprule
+Input size (px) & $\mu$m per pixel & Pixels across a 50\um{} lesion & Pixels across a 100\um{} lesion \\
+\midrule
+256 & 50.6 & 1.0 & 2.0 \\
+512 & 25.3 & 2.0 & 4.0 \\
+768 & 16.9 & 3.0 & 5.9 \\
+1024 & 12.7 & 4.0 & 7.9 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Single-branch networks and ordinal output}\label{sec:single}
+
+The single-branch models are standard image classifiers from the timm library \cite{wightman2019timm} with randomly
+initialized weights. Stage~0 compared FastViT-SA12 \cite{vasu2023fastvit} and MobileNetV4-Conv-Medium
+\cite{qin2024mobilenetv4}, which passed the trainability check, with ConvNeXt V2-Nano \cite{woo2023convnextv2}, which
+did not, to test whether the check predicts behavior on real images. Stochastic depth \cite{huang2016deep} with a drop rate of 0.1 was used in all of them.
+
+DR grades are ordered, so each network outputs four logits $s_0,\ldots,s_3$, where $s_k$ models $P(y>k)$ for grade
+$y\in\{0,\ldots,4\}$, a cumulative formulation related to CORAL \cite{cao2020rank}. With targets $t_k=\mathbb{1}[y>k]$
+the ordinal loss is
+\begin{equation}
+\mathcal{L}_{\mathrm{ord}}(\mathbf{s},y)=-\frac{1}{4}\sum_{k=0}^{3}\Big[t_k\log\sigma(s_k)+(1-t_k)\log\big(1-\sigma(s_k)\big)\Big],
+\label{eq:ordinal}
+\end{equation}
+where $\sigma$ is the logistic function. At inference the probabilities are made non-increasing,
+$p_k=\min_{j\le k}\sigma(s_j)$, and the predicted grade is $\hat{y}=\sum_{k}\mathbb{1}[p_k>0.5]$. The same four
+probabilities give scores for the binary tasks used in evaluation: $p_0$ for any DR and for mild DR versus no DR,
+$p_1$ for referable DR (grade $\ge 2$) and $p_2$ for severe DR or worse.
+
+\subsection{LG-Zoom}\label{sec:lgzoom}
+
+\input{figures/lgzoom}
+
+LG-Zoom (Fig.~\ref{fig:lgzoom}) has a global branch, a tile encoder and a fusion head. Let $\mathbf{x}$ be the input
+image of size $H\times H$ ($H=1024$ by default) and $\mathbf{x}_{\downarrow}$ a copy resized to $G\times G$ ($G=512$)
+with antialiased bilinear interpolation.
+
+\paragraph{Global branch} A backbone $f_{\mathrm{glob}}$ processes $\mathbf{x}_{\downarrow}$ and returns feature maps
+at several strides. A saliency head (layer normalization, a $1\times1$ convolution to 128 channels, GELU and a
+$1\times1$ convolution to one channel) turns the stride-16 map into a lesion-evidence map
+$S\in\mathbb{R}^{h\times w}$, with $h=w=G/16=32$. The stride-32 map is averaged over space and layer-normalized to give
+the global feature $\mathbf{g}$.
+
+\paragraph{Tile selection} Each cell of $S$ corresponds to a square of $c=H/h$ pixels in $\mathbf{x}$ (32 pixels by
+default). The first selected cell is the maximum of $S$. Each further cell is the maximum among cells that lie outside
+a $(2r+1)\times(2r+1)$ window around every cell already chosen, with $r=\max\big(1,\operatorname{round}(T/2c)\big)$ for
+tile size $T$, so that tiles overlap little. After $K$ cells have been chosen ($K=8$), a $T\times T$ tile ($T=224$) is
+cropped from the full-resolution image around the center of each cell and clamped to the image border. During
+training, tile centers are shifted by a random offset of up to $c/2$ pixels in each direction. Selection uses the
+current saliency values without gradient. In the random-selection ablation the scores are replaced by uniform random
+numbers, with a bonus for cells inside the field of view.
+
+\paragraph{Tile encoder and fusion} A smaller backbone $f_{\mathrm{loc}}$ from the same family as the global branch
+encodes each tile into a vector $\mathbf{h}_i$. Gated attention pooling \cite{ilse2018attention} combines them,
+\begin{equation}
+a_i=\frac{\exp\!\big(\mathbf{w}^{\top}[\tanh(\mathbf{V}\mathbf{h}_i)\odot\sigma(\mathbf{U}\mathbf{h}_i)]\big)}
+{\sum_{j=1}^{K}\exp\!\big(\mathbf{w}^{\top}[\tanh(\mathbf{V}\mathbf{h}_j)\odot\sigma(\mathbf{U}\mathbf{h}_j)]\big)},
+\qquad \mathbf{z}=\sum_{i=1}^{K}a_i\mathbf{h}_i,
+\label{eq:attention}
+\end{equation}
+with a hidden size of 128. A fusion head (a linear layer to 256 units, GELU, dropout of 0.2 and a linear layer to four
+outputs) maps $[\mathbf{g};\mathbf{z}]$ to the final logits $\mathbf{s}$. Two linear auxiliary heads map $\mathbf{g}$
+and $\mathbf{z}$ to logits $\mathbf{s}^{\mathrm{glob}}$ and $\mathbf{s}^{\mathrm{loc}}$. With FastViT-SA12 as the
+global branch we used FastViT-T8 as the tile encoder; with MobileNetV4-Conv-Medium we used MobileNetV4-Conv-Small.
+
+\paragraph{Training objective} The lesion-evidence map is trained only from image-level grades with a
+multiple-instance loss: the mean $\bar{S}$ of the top 2\% of cells of $S$ should indicate whether any DR is present,
+\begin{equation}
+\mathcal{L}_{\mathrm{MIL}}=-\Big[\mathbb{1}[y\ge1]\log\sigma(\bar{S})+\mathbb{1}[y=0]\log\big(1-\sigma(\bar{S})\big)\Big].
+\label{eq:mil}
+\end{equation}
+The total loss is
+\begin{equation}
+\mathcal{L}=\mathcal{L}_{\mathrm{ord}}(\mathbf{s},y)
++\lambda_{\mathrm{aux}}\big[\mathcal{L}_{\mathrm{ord}}(\mathbf{s}^{\mathrm{glob}},y)+\mathcal{L}_{\mathrm{ord}}(\mathbf{s}^{\mathrm{loc}},y)\big]
++\lambda_{\mathrm{sal}}\,\mathcal{L}_{\mathrm{MIL}},
+\label{eq:total}
+\end{equation}
+with $\lambda_{\mathrm{aux}}=\lambda_{\mathrm{sal}}=0.5$. The auxiliary terms give each branch a direct training
+signal; only $\mathbf{s}$ is used at inference.
+
+\subsection{Training}\label{sec:training}
+
+Table~\ref{tab:hyper} lists the training settings, which were the same for every input size and model. The effective
+batch size was 32 throughout; at 768 and 1024 pixels it was reached with gradient accumulation over smaller
+micro-batches, together with gradient checkpointing \cite{chen2016training} to fit a 16\,GB GPU. We used AdamW
+\cite{loshchilov2019decoupled} without weight decay on normalization and bias parameters, a linear warm-up followed
+by cosine decay \cite{loshchilov2017sgdr}, and mixed-precision arithmetic \cite{micikevicius2018mixed}. Training
+images were drawn with replacement with class weights $(n_{\max}/n_c)^{0.5}$, where $n_c$ is the number of training
+images of grade $c$; this softens the class imbalance without fully balancing the grades. Augmentation consisted of
+random rotation, scaling, translation and horizontal flipping, followed by brightness, contrast, saturation and gamma
+changes applied inside the field of view. We did not use blur or noise, because they can erase lesions a few pixels
+wide. The checkpoint with the best quadratic weighted kappa on the validation set was kept.
+
+\begin{table}[t]
+\centering
+\caption{Training settings shared by all models.}
+\label{tab:hyper}
+\small
+\begin{tabularx}{\textwidth}{@{}p{4.6cm}X@{}}
+\toprule
+Setting & Value \\
+\midrule
+Initialization & Random (no pretrained weights) \\
+Optimizer & AdamW, weight decay 0.05 (not applied to normalization and bias parameters) \\
+Learning rate & Chosen in Stage~0 from $5\times10^{-4}$ and $10^{-3}$ \\
+Schedule & 2 warm-up epochs, cosine decay to 1\% of the base rate \\
+Epochs & 30 (Stage~0), 40 (Stages~1 and 2) \\
+Effective batch size & 32 (micro-batch 32 at $\le$512 px, 16 at 768 px, 8 at 1024 px; LG-Zoom 16) \\
+Gradient clipping & Global norm 1.0 \\
+Precision & Mixed (float16 with dynamic loss scaling) \\
+Stochastic depth & 0.1 \\
+Class sampling & With replacement, weights $(n_{\max}/n_c)^{0.5}$ \\
+Augmentation & Rotation 0--360$^\circ$; scale 0.92--1.08; shift $\pm$4\%; horizontal flip; brightness, contrast and
+saturation $\times$0.8--1.2; gamma 0.85--1.15 \\
+Normalization & Per-channel mean and standard deviation of 256 training images \\
+Model selection & Best validation quadratic weighted kappa \\
+Seed & 42 \tbd{add the seeds of repeated runs if used} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Evaluation}\label{sec:evaluation}
+
+Every model was evaluated on the internal EyePACS test set and on the four external datasets without test-time
+augmentation. Grading agreement was measured with quadratic weighted kappa (QWK) \cite{cohen1968weighted}, accuracy
+and the recall of each grade. Four binary tasks were derived from the cumulative probabilities: any DR (grade $\ge1$),
+referable DR (grade $\ge2$), severe DR or worse (grade $\ge3$) and mild DR versus no DR, the last computed on images
+of grades 0 and 1 only. For each task we report the AUC and the sensitivity at 90\% specificity; for the first three
+we also report the expected calibration error with 15 equal-width bins \cite{guo2017calibration}.
+
+Confidence intervals are 95\% percentile intervals from 1,000 bootstrap resamples \cite{efron1993introduction}. For
+EyePACS, whole patients were resampled so that the correlation between the two eyes of a patient is respected
+\cite{field2007bootstrapping}. The label files of the external datasets do not identify patients, so their images
+were resampled individually, which may make those intervals somewhat too narrow. Two models were compared on the same
+images with a paired bootstrap of 2,000 resamples, reporting the difference, its 95\% interval and a two-sided
+bootstrap $p$-value, $2\min\{P(\Delta\le0),P(\Delta\ge0)\}$. Compute is reported as giga multiply-accumulate
+operations (GMACs) per image, counted with PyTorch's operator counter, together with the number of parameters and
+the training throughput measured on the T4 GPUs. \tbd{Attach the CLAIM 2024 \cite{tejani2024claim} and TRIPOD+AI
+\cite{collins2024tripod} checklists as supplementary material.}
+
+\subsection{Synthetic trainability check}\label{sec:trainability}
+
+Because none of the backbones would use pretrained weights, we first checked which of them can learn at all from
+random initialization in a small, controlled setting. A generator draws synthetic fundus images of 340$\times$300
+pixels: an orange disc with an optic disc and mild noise, to which it adds dark red dots of radius 1--3 pixels (0, 4,
+12, 24 and 40 dots for grades 0--4) and, for grades 2--4, yellow spots of radius 2--4 pixels (three per grade). The
+grade is therefore a fixed function of the number of small lesions. Fifty synthetic patients (100 images, grades drawn
+with probabilities 0.3, 0.2, 0.2, 0.15 and 0.15) were split by patient as above, which left 80 training images.
+Each backbone was trained at 128 pixels for 60 epochs of five steps (batch size 16, learning rate $10^{-3}$, two
+warm-up epochs, no stochastic depth, natural class mix, augmentation on) and then evaluated on its own training
+images. LG-Zoom was trained on 256-pixel images with a 128-pixel global view and four tiles of 64 pixels, using the
+same backbone in both branches. A model was counted as having learned the task if it reached QWK $\ge0.6$ and a
+referable-DR AUC $\ge0.85$ on the training images. A constant prediction of the training-set grade frequencies gives
+a training loss of 0.586. For ConvNeXt V2-Atto we also tried other learning rates, a batch size of 4, 200 epochs, 400
+synthetic patients, no augmentation and an easier control task with large bright blobs (three per grade, radius
+10--14 pixels). Each configuration was run with three training seeds (42, 43 and 44) on CPU runners of GitHub
+Actions with PyTorch 2.16.0 and timm 1.0.32.
+
+\subsection{Implementation}
+
+The code uses PyTorch \cite{paszke2019pytorch} and timm \cite{wightman2019timm}. Real-data experiments ran on
+Kaggle notebooks with two NVIDIA T4 GPUs (16\,GB each), one experiment per GPU, with automatic resumption across
+12-hour sessions. \tbd{State the PyTorch and timm versions used on Kaggle and the total GPU hours.} Every push to the
+repository runs unit tests, an end-to-end test on synthetic images and the trainability check on CPU.

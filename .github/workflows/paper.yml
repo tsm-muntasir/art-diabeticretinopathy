@@ -1,0 +1,39 @@
+name: paper
+
+# Compiles paper/main.tex and uploads the PDF and log as the artifact `manuscript-pdf`.
+on:
+  push:
+    paths:
+      - "paper/**"
+      - ".github/workflows/paper.yml"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compile with latexmk
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: main.tex
+          working_directory: paper
+
+      - name: Report LaTeX and BibTeX warnings
+        if: always()
+        run: |
+          echo "--- LaTeX warnings"
+          grep -E "LaTeX Warning|Package .* Warning|Overfull|Underfull|Citation .* undefined|Reference .* undefined" paper/main.log | sort | uniq -c | sort -rn | head -60 || true
+          echo "--- BibTeX warnings"
+          grep -E "^Warning|^I was expecting|error message" paper/main.blg | head -40 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manuscript-pdf
+          path: |
+            paper/main.pdf
+            paper/main.log
+            paper/main.blg
