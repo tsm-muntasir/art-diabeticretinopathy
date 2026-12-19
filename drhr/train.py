@@ -5,7 +5,7 @@ which is how long runs survive the 12-hour Kaggle/Colab session limit.
 
 Examples
 --------
-# single-branch ConvNeXt V2-Nano at 512 px
+# single-branch FastViT-SA12 at 512 px
 python -m drhr.train --manifest manifests/eyepacs_split_512.csv --img-size 512 --out-dir runs/nano_512
 
 # lesion-guided zoom network on 1024 px images
@@ -43,11 +43,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     g = p.add_argument_group("model")
     g.add_argument("--model", choices=["timm", "lgzoom"], default="timm")
-    g.add_argument("--arch", default="convnextv2_nano", help="timm architecture name (random init)")
+    g.add_argument("--arch", default="fastvit_sa12", help="timm architecture name (random init)")
     g.add_argument("--img-size", type=int, default=512, help="input size fed to the model")
     g.add_argument("--drop-path", type=float, default=0.1)
-    g.add_argument("--global-arch", default="convnextv2_nano", help="lgzoom: global branch")
-    g.add_argument("--local-arch", default="convnextv2_pico", help="lgzoom: tile encoder")
+    g.add_argument("--global-arch", default="fastvit_sa12", help="lgzoom: global branch")
+    g.add_argument("--local-arch", default="fastvit_t8", help="lgzoom: tile encoder")
     g.add_argument("--global-size", type=int, default=512, help="lgzoom: size of the downsampled global view")
     g.add_argument("--tile-size", type=int, default=224, help="lgzoom: tile size in input pixels")
     g.add_argument("--num-tiles", type=int, default=8, help="lgzoom: tiles per image")
