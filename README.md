@@ -107,3 +107,5 @@ and use `--num-workers 2` (free Colab has 2 CPU cores, so data loading is slower
 
 GitHub Actions runs the unit tests, the smoke test and the sanity check on CPU for every push. The GPU-only
 paths (mixed precision, channels-last) are first exercised by the smoke test in `01_prepare_data`.
+The `backbone-check` workflow (Actions → backbone-check → Run workflow) reproduces the table in
+[docs/backbone_check.md](docs/backbone_check.md) and accepts a training seed.

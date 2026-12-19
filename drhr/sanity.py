@@ -1,11 +1,12 @@
-"""Overfit sanity check: both model types must learn a small synthetic training set.
+"""Overfit sanity check: models trained from scratch must learn a small synthetic training set.
 
     python -m drhr.sanity --workdir /tmp/drhr_sanity
 
 Synthetic grades are a fixed function of the number of dark-red dots and yellow spots, so a working
 training loop reaches high agreement on its own training images within a few hundred steps.
-Low scores point to a bug in data loading, labels, the loss or decoding, not to a weak model.
-Runs on CPU in a few minutes and is part of CI.
+Low scores point to a bug in data loading, labels, the loss or decoding, or to a backbone that does
+not train from scratch in this setting. Runs on CPU in a few minutes and is part of CI.
+Results are also written to <workdir>/results.json (the backbone-check workflow collects them).
 """
 
 from __future__ import annotations
@@ -14,14 +15,17 @@ import argparse
 import json
 import shutil
 from pathlib import Path
+from typing import Optional
 
 import cv2
 import numpy as np
 import pandas as pd
 
+from .common import write_json
 from .smoke import run, synth_image
 
 THRESHOLDS = {"qwk": 0.6, "referable_auc": 0.85}
+METRICS = ("qwk", "any_dr_auc", "referable_auc")
 
 
 def easy_image(grade: int, rng: np.random.Generator) -> np.ndarray:
@@ -34,6 +38,38 @@ def easy_image(grade: int, rng: np.random.Generator) -> np.ndarray:
     return img
 
 
+def fmt(value: Optional[float]) -> str:
+    return "n/a" if value is None else f"{value:.3f}"
+
+
+def library_versions() -> dict:
+    import timm
+    import torch
+
+    return {"torch": torch.__version__, "timm": timm.__version__}
+
+
+def run_summary(out: Path, manifest: Path) -> dict:
+    """Facts about one training run: parameters, training-set size, optimiser steps and losses."""
+    config = json.loads((out / "config.json").read_text())
+    history = pd.read_csv(out / "history.csv")
+    train_images = int((pd.read_csv(manifest, usecols=["split"])["split"] == "train").sum())
+    batch, accum = int(config["batch_size"]), int(config["accum_steps"])
+    steps_per_epoch = max(1, (train_images // batch) // accum)
+    at10 = history.loc[history["epoch"] == 10, "train_loss"]
+    spec = config["model_spec"]
+    return {
+        "arch": spec.get("arch") or spec.get("global_arch"),
+        "params": config.get("params"),
+        "train_images": train_images,
+        "batch_size": batch,
+        "epochs": int(len(history)),
+        "steps": steps_per_epoch * int(len(history)),
+        "loss_epoch10": float(at10.iloc[0]) if len(at10) else None,
+        "final_loss": float(history["train_loss"].iloc[-1]),
+    }
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--workdir", default="/tmp/drhr_sanity")
@@ -44,8 +80,10 @@ def main(argv=None) -> None:
     p.add_argument("--arch", default="fastvit_t8", help="timm architecture for both models")
     p.add_argument("--signal", choices=["dots", "easy"], default="dots", help="easy = large blobs (control task)")
     p.add_argument("--models", choices=["timm", "lgzoom", "both"], default="both")
-    p.add_argument("--extra", nargs=argparse.REMAINDER, default=[], help="extra arguments passed to drhr.train")
+    p.add_argument("--extra", nargs=argparse.REMAINDER, default=[],
+                   help="extra arguments passed to drhr.train; must come last")
     p.add_argument("--no-assert", action="store_true", help="report metrics without failing")
+    p.add_argument("--seed", type=int, default=42, help="training seed (the synthetic images stay the same)")
     args = p.parse_args(argv)
 
     root = Path(args.workdir)
@@ -75,7 +113,7 @@ def main(argv=None) -> None:
 
     common = ["--epochs", str(args.epochs), "--batch-size", "16", "--lr", args.lr, "--drop-path", "0",
               "--warmup-epochs", "2", "--sampler-power", "0", "--num-workers", w, "--norm-samples", "32",
-              "--log-every", "0", "--time-limit-hours", "0", *args.extra]
+              "--log-every", "0", "--time-limit-hours", "0", "--seed", str(args.seed), *args.extra]
     experiments = {
         "timm_128": ("synth_split_128.csv", ["--img-size", "128", "--model", "timm", "--arch", args.arch]),
         "lgzoom_256": ("synth_split_256.csv", ["--img-size", "256", "--model", "lgzoom",
@@ -91,18 +129,33 @@ def main(argv=None) -> None:
         run("drhr.evaluate", "--checkpoint", str(out / "last.pt"), "--manifests", str(man / manifest),
             "--splits", "train", "--out-dir", str(out / "eval_train"), "--n-boot", "0", "--num-workers", w)
         metrics = json.loads((out / "eval_train" / f"metrics_{Path(manifest).stem}_train.json").read_text())
-        results[name] = {k: metrics["metrics"][k]["value"] for k in ("qwk", "any_dr_auc", "referable_auc")}
+        entry = {k: metrics["metrics"][k]["value"] for k in METRICS}
+        entry.update(run_summary(out, man / manifest))
+        entry["learned"] = all(entry[k] is not None and entry[k] >= t for k, t in THRESHOLDS.items())
+        results[name] = entry
+
+    write_json({"signal": args.signal, "lr": args.lr, "seed": args.seed, "n_patients": args.n_patients,
+                "epochs": args.epochs,
+                "extra": args.extra, "thresholds": THRESHOLDS, "versions": library_versions(), "models": results},
+               root / "results.json")
 
     print("\nmetrics on the training images (should be high):")
     failed = []
     for name, m in results.items():
-        print(f"  {name}: " + ", ".join(f"{k} {v:.3f}" for k, v in m.items()))
+        print(f"  {name}: " + ", ".join(f"{k} {fmt(m[k])}" for k in METRICS)
+              + f" | {m['params'] / 1e6:.2f} M parameters, {m['train_images']} training images, "
+              f"{m['steps']} steps, training loss {fmt(m['loss_epoch10'])} at epoch 10 and "
+              f"{fmt(m['final_loss'])} at the end")
         for key, threshold in THRESHOLDS.items():
-            if not m[key] >= threshold:
-                failed.append(f"{name} {key} {m[key]:.3f} < {threshold}")
-    if failed and not args.no_assert:
-        raise SystemExit("SANITY CHECK FAILED: " + "; ".join(failed))
-    print("\nSANITY CHECK PASSED")
+            if not (m[key] is not None and m[key] >= threshold):
+                failed.append(f"{name} {key} {fmt(m[key])} < {threshold}")
+    if failed:
+        message = "SANITY CHECK FAILED: " + "; ".join(failed)
+        if not args.no_assert:
+            raise SystemExit(message)
+        print(f"\n{message} (not enforced because of --no-assert)")
+    else:
+        print("\nSANITY CHECK PASSED")
 
 
 if __name__ == "__main__":
