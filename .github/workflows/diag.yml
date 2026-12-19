@@ -13,26 +13,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: convnextv2-atto-lr3e-3
-            args: --signal dots --models timm --arch convnextv2_atto --lr 3e-3
-          - name: convnextv2-atto-bs4
-            args: --signal dots --models timm --arch convnextv2_atto --extra --batch-size 4
-          - name: convnext-v1-atto
-            args: --signal dots --models timm --arch convnext_atto
-          - name: efficientnetv2-rw-t
-            args: --signal dots --models timm --arch efficientnetv2_rw_t
-          - name: mobilenetv4-conv-small
-            args: --signal dots --models timm --arch mobilenetv4_conv_small
-          - name: inception-next-atto
-            args: --signal dots --models timm --arch inception_next_atto
-          - name: repvit-m1-1
+          - name: timm-fastvit_t12
+            args: --signal dots --models timm --arch fastvit_t12
+          - name: timm-fastvit_sa12
+            args: --signal dots --models timm --arch fastvit_sa12
+          - name: timm-mnv4_conv_medium
+            args: --signal dots --models timm --arch mobilenetv4_conv_medium
+          - name: timm-mnv4_hybrid_medium
+            args: --signal dots --models timm --arch mobilenetv4_hybrid_medium
+          - name: timm-repvit_m1_1
             args: --signal dots --models timm --arch repvit_m1_1
-          - name: fastvit-t8
-            args: --signal dots --models timm --arch fastvit_t8
-          - name: mambaout-femto
-            args: --signal dots --models timm --arch mambaout_femto
-          - name: resnet18-control
-            args: --signal dots --models timm --arch resnet18
+          - name: timm-convnextv2_nano
+            args: --signal dots --models timm --arch convnextv2_nano
+          - name: timm-convnextv2_atto-800img
+            args: --signal dots --models timm --arch convnextv2_atto --n-patients 400 --epochs 30
+          - name: lgzoom-convnextv2_atto
+            args: --signal dots --models lgzoom --arch convnextv2_atto
+          - name: lgzoom-mnv4_conv_small
+            args: --signal dots --models lgzoom --arch mobilenetv4_conv_small
+          - name: lgzoom-fastvit_t8
+            args: --signal dots --models lgzoom --arch fastvit_t8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
