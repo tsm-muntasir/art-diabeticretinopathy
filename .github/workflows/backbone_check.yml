@@ -1,0 +1,165 @@
+name: backbone-check
+
+# Reproduces docs/backbone_check.md: which backbones, trained from scratch, can fit a small synthetic
+# training set (python -m drhr.sanity). Start it from the Actions tab: backbone-check -> Run workflow.
+# The run summary shows the combined table; it is also saved as the artifact `backbone-check-table`.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/backbone_check.yml
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Main comparison: every backbone with the default sanity setup (80 training images, 60 epochs).
+          - name: resnet18
+            label: "ResNet-18 (2015, control)"
+            args: --models timm --arch resnet18
+          - name: fastvit_t8
+            label: "FastViT-T8 (2023)"
+            args: --models timm --arch fastvit_t8
+          - name: fastvit_t12
+            label: "FastViT-T12 (2023)"
+            args: --models timm --arch fastvit_t12
+          - name: fastvit_sa12
+            label: "FastViT-SA12 (2023)"
+            args: --models timm --arch fastvit_sa12
+          - name: mobilenetv4_conv_small
+            label: "MobileNetV4-Conv-Small (2024)"
+            args: --models timm --arch mobilenetv4_conv_small
+          - name: mobilenetv4_conv_medium
+            label: "MobileNetV4-Conv-Medium (2024)"
+            args: --models timm --arch mobilenetv4_conv_medium
+          - name: mobilenetv4_hybrid_medium
+            label: "MobileNetV4-Hybrid-Medium (2024)"
+            args: --models timm --arch mobilenetv4_hybrid_medium
+          - name: repvit_m1_1
+            label: "RepViT-M1.1 (2024)"
+            args: --models timm --arch repvit_m1_1
+          - name: convnextv2_atto
+            label: "ConvNeXt V2-Atto (2023)"
+            args: --models timm --arch convnextv2_atto
+          - name: convnextv2_nano
+            label: "ConvNeXt V2-Nano (2023)"
+            args: --models timm --arch convnextv2_nano
+          - name: convnext_atto
+            label: "ConvNeXt-Atto (V1, 2022)"
+            args: --models timm --arch convnext_atto
+          - name: inception_next_atto
+            label: "InceptionNeXt-Atto (2024)"
+            args: --models timm --arch inception_next_atto
+          - name: mambaout_femto
+            label: "MambaOut-Femto (2024)"
+            args: --models timm --arch mambaout_femto
+          - name: efficientnetv2_rw_t
+            label: "EfficientNetV2-RW-T (2021)"
+            args: --models timm --arch efficientnetv2_rw_t
+          # LG-Zoom with the same backbone in both branches.
+          - name: lgzoom_fastvit_t8
+            label: "LG-Zoom, FastViT-T8 branches"
+            args: --models lgzoom --arch fastvit_t8
+          - name: lgzoom_mobilenetv4_conv_small
+            label: "LG-Zoom, MobileNetV4-Conv-Small branches"
+            args: --models lgzoom --arch mobilenetv4_conv_small
+          - name: lgzoom_convnextv2_atto
+            label: "LG-Zoom, ConvNeXt V2-Atto branches"
+            args: --models lgzoom --arch convnextv2_atto
+          # Attempts to make ConvNeXt V2-Atto learn (--extra must come last).
+          - name: convnextv2_atto_lr3e-4
+            label: "ConvNeXt V2-Atto, learning rate 3e-4"
+            args: --models timm --arch convnextv2_atto --lr 3e-4
+          - name: convnextv2_atto_lr3e-3
+            label: "ConvNeXt V2-Atto, learning rate 3e-3"
+            args: --models timm --arch convnextv2_atto --lr 3e-3
+          - name: convnextv2_atto_bs4
+            label: "ConvNeXt V2-Atto, batch size 4"
+            args: --models timm --arch convnextv2_atto --extra --batch-size 4
+          - name: convnextv2_atto_200ep
+            label: "ConvNeXt V2-Atto, 200 epochs"
+            args: --models timm --arch convnextv2_atto --epochs 200
+          - name: convnextv2_atto_800img
+            label: "ConvNeXt V2-Atto, 400 patients (800 images), 30 epochs"
+            args: --models timm --arch convnextv2_atto --n-patients 400 --epochs 30
+          - name: convnextv2_atto_noaug
+            label: "ConvNeXt V2-Atto, no augmentation"
+            args: --models timm --arch convnextv2_atto --extra --no-augment
+          - name: convnextv2_atto_easy
+            label: "ConvNeXt V2-Atto, easy control task"
+            args: --signal easy --models timm --arch convnextv2_atto
+          - name: lgzoom_convnextv2_atto_easy
+            label: "LG-Zoom, ConvNeXt V2-Atto branches, easy control task"
+            args: --signal easy --models lgzoom --arch convnextv2_atto
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install CPU-only PyTorch and dependencies
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install timm opencv-python-headless scikit-learn scipy pandas numpy
+          python -c "import torch, timm; print('torch', torch.__version__, '| timm', timm.__version__)"
+
+      - name: Train from scratch and score on the training images
+        run: python -m drhr.sanity --workdir /tmp/s --workers 2 --no-assert ${{ matrix.args }}
+
+      - name: Save the result
+        if: always()
+        env:
+          NAME: ${{ matrix.name }}
+          LABEL: ${{ matrix.label }}
+          ORDER: ${{ strategy.job-index }}
+        run: |
+          mkdir -p results
+          python - <<'EOF'
+          import json
+          import os
+
+          path = "/tmp/s/results.json"
+          if os.path.exists(path):
+              with open(path) as f:
+                  data = json.load(f)
+          else:
+              data = {"models": {}, "error": "no results; see the job log"}
+          data.update(name=os.environ["NAME"], label=os.environ["LABEL"], order=int(os.environ["ORDER"]))
+          with open(os.path.join("results", os.environ["NAME"] + ".json"), "w") as f:
+              json.dump(data, f, indent=1)
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: result-${{ matrix.name }}
+          path: results/
+
+  table:
+    needs: check
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: result-*
+          merge-multiple: true
+          path: results
+
+      - name: Build the table
+        run: |
+          python3 tools/backbone_table.py results backbone_check_table.md
+          cat backbone_check_table.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backbone-check-table
+          path: backbone_check_table.md
