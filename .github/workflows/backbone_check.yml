@@ -1,10 +1,16 @@
 name: backbone-check
+run-name: backbone-check (seed ${{ inputs.seed || 42 }})
 
 # Reproduces docs/backbone_check.md: which backbones, trained from scratch, can fit a small synthetic
 # training set (python -m drhr.sanity). Start it from the Actions tab: backbone-check -> Run workflow.
 # The run summary shows the combined table; it is also saved as the artifact `backbone-check-table`.
 on:
   workflow_dispatch:
+    inputs:
+      seed:
+        description: Training seed (the synthetic images stay the same)
+        type: number
+        default: 42
   push:
     paths:
       - .github/workflows/backbone_check.yml
@@ -110,7 +116,9 @@ jobs:
           python -c "import torch, timm; print('torch', torch.__version__, '| timm', timm.__version__)"
 
       - name: Train from scratch and score on the training images
-        run: python -m drhr.sanity --workdir /tmp/s --workers 2 --no-assert ${{ matrix.args }}
+        env:
+          SEED: ${{ inputs.seed || 42 }}
+        run: python -m drhr.sanity --workdir /tmp/s --workers 2 --no-assert --seed "$SEED" ${{ matrix.args }}
 
       - name: Save the result
         if: always()
@@ -156,10 +164,12 @@ jobs:
 
       - name: Build the table
         run: |
-          python3 tools/backbone_table.py results backbone_check_table.md
+          python3 tools/backbone_table.py results backbone_check_table.md backbone_check_results.json
           cat backbone_check_table.md >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         with:
           name: backbone-check-table
-          path: backbone_check_table.md
+          path: |
+            backbone_check_table.md
+            backbone_check_results.json

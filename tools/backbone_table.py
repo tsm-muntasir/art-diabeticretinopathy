@@ -1,6 +1,6 @@
 """Combine backbone-check results (one JSON file per workflow job) into one markdown table.
 
-Usage: python3 tools/backbone_table.py <results-folder> [<output.md>]
+Usage: python3 tools/backbone_table.py <results-folder> [<output.md> [<combined.json>]]
 Uses only the standard library, so it runs without installing anything.
 """
 
@@ -31,26 +31,38 @@ def rows_for(job: dict) -> list:
     return rows
 
 
-def build_table(folder: str) -> str:
+def load_jobs(folder: str) -> list:
     jobs = []
     for path in sorted(glob.glob(os.path.join(folder, "*.json"))):
         with open(path) as f:
             jobs.append(json.load(f))
     jobs.sort(key=lambda j: j.get("order", 0))
+    return jobs
+
+
+def build_table(jobs: list) -> str:
+    seeds = sorted({str(j["seed"]) for j in jobs if "seed" in j})
+    versions = sorted({f"torch {j['versions']['torch']}, timm {j['versions']['timm']}"
+                       for j in jobs if j.get("versions")})
+    header = f"Training seed: {', '.join(seeds) or '?'}. Libraries: {'; '.join(versions) or '?'}.\n\n"
     lines = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
     for job in jobs:
         lines += ["| " + " | ".join(row) + " |" for row in rows_for(job)]
-    return "\n".join(lines) + "\n"
+    return header + "\n".join(lines) + "\n"
 
 
 def main() -> None:
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
-    table = build_table(sys.argv[1])
+    jobs = load_jobs(sys.argv[1])
+    table = build_table(jobs)
     print(table)
     if len(sys.argv) > 2:
         with open(sys.argv[2], "w") as f:
             f.write(table)
+    if len(sys.argv) > 3:
+        with open(sys.argv[3], "w") as f:
+            json.dump(jobs, f, indent=1)
 
 
 if __name__ == "__main__":

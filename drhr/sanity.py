@@ -42,6 +42,13 @@ def fmt(value: Optional[float]) -> str:
     return "n/a" if value is None else f"{value:.3f}"
 
 
+def library_versions() -> dict:
+    import timm
+    import torch
+
+    return {"torch": torch.__version__, "timm": timm.__version__}
+
+
 def run_summary(out: Path, manifest: Path) -> dict:
     """Facts about one training run: parameters, training-set size, optimiser steps and losses."""
     config = json.loads((out / "config.json").read_text())
@@ -76,6 +83,7 @@ def main(argv=None) -> None:
     p.add_argument("--extra", nargs=argparse.REMAINDER, default=[],
                    help="extra arguments passed to drhr.train; must come last")
     p.add_argument("--no-assert", action="store_true", help="report metrics without failing")
+    p.add_argument("--seed", type=int, default=42, help="training seed (the synthetic images stay the same)")
     args = p.parse_args(argv)
 
     root = Path(args.workdir)
@@ -105,7 +113,7 @@ def main(argv=None) -> None:
 
     common = ["--epochs", str(args.epochs), "--batch-size", "16", "--lr", args.lr, "--drop-path", "0",
               "--warmup-epochs", "2", "--sampler-power", "0", "--num-workers", w, "--norm-samples", "32",
-              "--log-every", "0", "--time-limit-hours", "0", *args.extra]
+              "--log-every", "0", "--time-limit-hours", "0", "--seed", str(args.seed), *args.extra]
     experiments = {
         "timm_128": ("synth_split_128.csv", ["--img-size", "128", "--model", "timm", "--arch", args.arch]),
         "lgzoom_256": ("synth_split_256.csv", ["--img-size", "256", "--model", "lgzoom",
@@ -126,8 +134,10 @@ def main(argv=None) -> None:
         entry["learned"] = all(entry[k] is not None and entry[k] >= t for k, t in THRESHOLDS.items())
         results[name] = entry
 
-    write_json({"signal": args.signal, "lr": args.lr, "n_patients": args.n_patients, "epochs": args.epochs,
-                "extra": args.extra, "thresholds": THRESHOLDS, "models": results}, root / "results.json")
+    write_json({"signal": args.signal, "lr": args.lr, "seed": args.seed, "n_patients": args.n_patients,
+                "epochs": args.epochs,
+                "extra": args.extra, "thresholds": THRESHOLDS, "versions": library_versions(), "models": results},
+               root / "results.json")
 
     print("\nmetrics on the training images (should be high):")
     failed = []
